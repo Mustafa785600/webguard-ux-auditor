@@ -244,7 +244,7 @@ class PlaywrightQAScanner(BaseScanner):
                     pass
 
                 # ── 3. Infinite loading spinner detection ────────────────
-                spinner_findings = await self._detect_infinite_spinners(page, interaction_log)
+                spinner_findings = await self._detect_infinite_spinners(page, interaction_log, target_url=target_url)
                 findings.extend(spinner_findings)
 
                 # ── 3.5. Human-in-the-Loop (HITL) Challenge Guard ────────
@@ -865,9 +865,10 @@ class PlaywrightQAScanner(BaseScanner):
     #  Phase 2 — Infinite Loading Spinner Detection                       #
     # ------------------------------------------------------------------ #
     async def _detect_infinite_spinners(
-        self, page, interaction_log: List[str]
+        self, page, interaction_log: List[str], target_url: str = ""
     ) -> List[Finding]:
         findings: List[Finding] = []
+        resolved_url = target_url or getattr(page, "url", "") or ""
         spinner_selectors = [
             ".spinner", ".loader", "[data-loading]",
             "[aria-busy='true']", ".loading", ".sk-spinner",
@@ -906,9 +907,10 @@ class PlaywrightQAScanner(BaseScanner):
                             "clearTimeout(timer);"
                         ),
                         target_location=sel,
+                        page_url=resolved_url or None,
                         problematic_code=f"Element '{sel}' never hidden after data load",
                         reproduction_steps=[
-                            f"1. Navigate to '{target_url}'",
+                            f"1. Navigate to '{resolved_url or 'target page'}'",
                             f"2. Wait for loading indicator matching '{sel}'",
                             "3. Monitor element visibility for 8000ms duration",
                             "4. Spinner remains visible without data resolution or timeout dismissal",
