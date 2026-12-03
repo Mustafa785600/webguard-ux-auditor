@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 
 interface ActionItem {
   id: string;
@@ -22,12 +22,46 @@ interface LiveScreencastPanelProps {
   onClose?: () => void;
 }
 
-const PERSONA_BADGES: Record<string, { icon: string; title: string }> = {
-  SHOPPER: { icon: "🛒", title: "Alışverişçi" },
-  RAGE_TESTER: { icon: "⚡", title: "Sabırsız" },
-  ACCESSIBILITY: { icon: "👴", title: "Erişilebilirlik" },
-  POWER_EXPLORER: { icon: "🔍", title: "Kaşif" },
+const PERSONA_BADGES: Record<string, { icon: string; titleTr: string; titleEn: string }> = {
+  SHOPPER: { icon: "🛒", titleTr: "Alışverişçi", titleEn: "Shopper" },
+  RAGE_TESTER: { icon: "⚡", titleTr: "Sabırsız Kullanıcı", titleEn: "Rage Tester" },
+  ACCESSIBILITY: { icon: "♿", titleTr: "Erişilebilirlik", titleEn: "Accessibility" },
+  POWER_EXPLORER: { icon: "🔍", titleTr: "Kapsamlı Kaşif", titleEn: "Power Explorer" },
 };
+
+function getBadgeMeta(actionType: string, lang: "tr" | "en") {
+  const isTr = lang === "tr";
+  switch (actionType) {
+    case "NAVIGATE":
+      return { icon: "🧭", label: isTr ? "BAĞLANTI" : "NAVIGATE" };
+    case "COOKIE":
+      return { icon: "🍪", label: isTr ? "ÇEREZ / KVKK" : "COOKIE" };
+    case "SCROLL":
+      return { icon: "↕️", label: isTr ? "KAYDIRMA" : "SCROLL" };
+    case "MENU":
+      return { icon: "📂", label: isTr ? "MENÜ" : "MENU" };
+    case "TYPE":
+      return { icon: "⌨️", label: isTr ? "FORM / GİRİŞ" : "INPUT" };
+    case "CLICK":
+      return { icon: "🖱️", label: isTr ? "TIKLAMA" : "CLICK" };
+    case "JOURNEY":
+      return { icon: "🚀", label: isTr ? "AKIŞ TESTİ" : "JOURNEY" };
+    case "GATE":
+      return { icon: "🛡️", label: isTr ? "GÜVENLİK KAPISI" : "SECURITY" };
+    case "WAF":
+      return { icon: "🧱", label: "WAF" };
+    case "CANARY":
+      return { icon: "🧪", label: isTr ? "KANARYA" : "CANARY" };
+    case "BURST":
+      return { icon: "⚡", label: isTr ? "HIZ SINIRI" : "BURST" };
+    case "OPEN_DOOR":
+      return { icon: "🚪", label: isTr ? "AÇIK DİZİN" : "EXPOSURE" };
+    case "TLS":
+      return { icon: "🔒", label: "TLS / SSL" };
+    default:
+      return { icon: "⚡", label: actionType || (isTr ? "İŞLEM" : "ACTION") };
+  }
+}
 
 export default function LiveScreencastPanel({
   targetUrl,
@@ -43,11 +77,13 @@ export default function LiveScreencastPanel({
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [frameCount, setFrameCount] = useState<number>(0);
   const [activeAction, setActiveAction] = useState<ActionItem | null>(null);
-  const [cursorPos, setCursorPos] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
   const [viewMode, setViewMode] = useState<"web" | "cdp">("web");
-  const actionsEndRef = useRef<HTMLDivElement>(null);
+  const [autoFollow, setAutoFollow] = useState<boolean>(true);
 
-  // Extract clean domain name for the live browser simulation
+  const hudListRef = useRef<HTMLDivElement>(null);
+  const prevActionCountRef = useRef<number>(0);
+  const isTr = lang === "tr";
+
   const domainName = useMemo(() => {
     try {
       const u = new URL(targetUrl.startsWith("http") ? targetUrl : `https://${targetUrl}`);
@@ -57,12 +93,38 @@ export default function LiveScreencastPanel({
     }
   }, [targetUrl]);
 
-  // Auto-scroll action log
-  useEffect(() => {
-    actionsEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [actions]);
+  const scrollToBottom = useCallback(() => {
+    const el = hudListRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    setAutoFollow(true);
+  }, []);
 
-  // Dynamic Base URLs for WebSocket & HTTP
+  const scrollToTop = useCallback(() => {
+    const el = hudListRef.current;
+    if (!el) return;
+    setAutoFollow(false);
+    el.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const handleHudScroll = useCallback(() => {
+    const el = hudListRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 48;
+    setAutoFollow((prev) => (prev === nearBottom ? prev : nearBottom));
+  }, []);
+
+  // Scroll only the HUD list container, and only when new actions arrive AND user has autoFollow enabled
+  useEffect(() => {
+    const prevCount = prevActionCountRef.current;
+    prevActionCountRef.current = actions.length;
+    if (actions.length > prevCount && autoFollow && hudListRef.current) {
+      const el = hudListRef.current;
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    }
+  }, [actions.length, autoFollow]);
+
   const getBackendUrls = () => {
     if (typeof window === "undefined") {
       return {
@@ -72,7 +134,9 @@ export default function LiveScreencastPanel({
       };
     }
     const envApi = process.env.NEXT_PUBLIC_API_URL;
-    let baseHttp = envApi ? envApi.replace(/\/api\/v1\/?$/, "") : `${window.location.protocol}//${window.location.hostname}:8000`;
+    const baseHttp = envApi
+      ? envApi.replace(/\/api\/v1\/?$/, "")
+      : `${window.location.protocol}//${window.location.hostname}:8000`;
     const isHttps = window.location.protocol === "https:" || baseHttp.startsWith("https:");
     const wsProto = isHttps ? "wss:" : "ws:";
     const baseWs = baseHttp.replace(/^http(s)?:/, wsProto);
@@ -83,51 +147,42 @@ export default function LiveScreencastPanel({
     };
   };
 
-  const { baseHttp, httpUrl, wsUrl } = getBackendUrls();
-  const proxyViewportUrl = `${baseHttp}/api/v1/proxy/viewport?url=${encodeURIComponent(targetUrl || "https://example.com")}`;
+  const { baseHttp } = getBackendUrls();
+  const proxyViewportUrl = `${baseHttp}/api/v1/proxy/viewport?url=${encodeURIComponent(
+    targetUrl || "https://example.com"
+  )}`;
   const activePersonaBadge = PERSONA_BADGES[persona] || PERSONA_BADGES.SHOPPER;
 
-  // Sync cursor & simulated element behaviors with the active action
-  useEffect(() => {
-    if (!activeAction) return;
-    const type = activeAction.action_type;
-
+  // Derive simulated cursor coordinates directly from activeAction (no effect needed)
+  const cursorPos = useMemo<{ x: number; y: number }>(() => {
+    if (!activeAction) return { x: 50, y: 50 };
     if (activeAction.coords && activeAction.coords.x && activeAction.coords.y) {
-      // Scale from standard 1024x640 to percentage
-      const pctX = Math.min(95, Math.max(5, (activeAction.coords.x / 1024) * 100));
-      const pctY = Math.min(95, Math.max(5, (activeAction.coords.y / 640) * 100));
-      setCursorPos({ x: pctX, y: pctY });
-    } else {
-      // Natural target coordinates on page
-      switch (type) {
-        case "NAVIGATE":
-          setCursorPos({ x: 28, y: 14 });
-          break;
-        case "COOKIE":
-          setCursorPos({ x: 74, y: 88 });
-          break;
-        case "SCROLL":
-          setCursorPos({ x: 50, y: 55 });
-          break;
-        case "TYPE":
-          setCursorPos({ x: 65, y: 14 });
-          break;
-        case "MENU":
-          setCursorPos({ x: 34, y: 14 });
-          break;
-        case "JOURNEY":
-          setCursorPos({ x: 26, y: 48 });
-          break;
-        case "GATE":
-          setCursorPos({ x: 50, y: 35 });
-          break;
-        default:
-          setCursorPos({ x: 50, y: 50 });
-      }
+      return {
+        x: Math.min(94, Math.max(6, (activeAction.coords.x / 1024) * 100)),
+        y: Math.min(92, Math.max(8, (activeAction.coords.y / 640) * 100)),
+      };
+    }
+    switch (activeAction.action_type) {
+      case "NAVIGATE":
+        return { x: 28, y: 14 };
+      case "COOKIE":
+        return { x: 74, y: 86 };
+      case "SCROLL":
+        return { x: 50, y: 55 };
+      case "TYPE":
+        return { x: 64, y: 18 };
+      case "MENU":
+        return { x: 34, y: 16 };
+      case "JOURNEY":
+        return { x: 28, y: 48 };
+      case "GATE":
+        return { x: 50, y: 36 };
+      default:
+        return { x: 50, y: 50 };
     }
   }, [activeAction]);
 
-  // Connect via Dual Sync: Immediate HTTP Polling + WebSocket
+  // Dual Sync: HTTP Polling + WebSocket
   useEffect(() => {
     let ws: WebSocket | null = null;
     let pollInterval: NodeJS.Timeout | null = null;
@@ -136,31 +191,121 @@ export default function LiveScreencastPanel({
 
     const { httpUrl, wsUrl } = getBackendUrls();
 
-    // AI Progression steps to keep HUD active during multi-stage audit
-    const STAGE_EVENTS = auditMode === "ETHICAL_SECURITY" ? [
-      { type: "WAF", label: lang === "tr" ? `🛡️ WAF & Ters Proxy Mimarisi Parmak İzi Taranıyor: ${targetUrl}` : `Fingerprinting WAF & Reverse Proxy: ${targetUrl}`, coords: { x: 280, y: 90 } },
-      { type: "CANARY", label: lang === "tr" ? "🧪 Sentetik SQLi & XSS Kanaryaları ile Hata Yönetimi Test Ediliyor" : "Dispatching synthetic SQLi/XSS canaries (safe probes)", coords: { x: 512, y: 220 } },
-      { type: "BURST", label: lang === "tr" ? "⚡ 15 Mikro-Burst İstek ile DoS / Hız Sınırı Toleransı Ölçülüyor" : "15 micro-burst requests evaluating rate limit resilience", coords: { x: 512, y: 350 } },
-      { type: "OPEN_DOOR", label: lang === "tr" ? "🚪 Kritik Açık Kapılar (/.env, /.git/HEAD, /dump.sql) Taranıyor" : "Scanning attack surface for exposed .env, .git, and DB dumps", coords: { x: 350, y: 90 } },
-      { type: "TLS", label: lang === "tr" ? "🔒 TLS/SSL Sertifika Zinciri, Cipher Güvenliği ve HSTS Doğrulanıyor" : "Validating TLS/SSL ciphers, PFS and HSTS preload", coords: { x: 660, y: 90 } },
-      { type: "GATE", label: lang === "tr" ? "🎯 Siber Dayanıklılık Skoru ve Beyaz Şapkalı Rapor Derleniyor" : "Synthesizing Cyber Resilience Matrix and Hardening Plan", coords: { x: 512, y: 320 } },
-    ] : [
-      { type: "NAVIGATE", label: lang === "tr" ? `Hedef URL'ye bağlanılıyor: ${targetUrl}` : `Connecting to target URL: ${targetUrl}`, coords: { x: 280, y: 90 } },
-      { type: "COOKIE", label: lang === "tr" ? "Çerez & KVKK Banner'ları taranıyor ve yönetiliyor" : "Scanning and managing cookie consent banners", coords: { x: 750, y: 560 } },
-      { type: "SCROLL", label: lang === "tr" ? "Doğal İnsan Kaydırması yapılıyor (2800px viewport derinliği)" : "Human smooth scrolling (2800px viewport depth)", coords: { x: 512, y: 350 } },
-      { type: "TYPE", label: lang === "tr" ? "Form & Arama alanları sınır değer analizleri (BVA) ile test ediliyor" : "Testing form inputs with boundary value analysis (BVA)", coords: { x: 660, y: 90 } },
-      { type: "MENU", label: lang === "tr" ? "Açılır menüler ve gezinme hiyerarşisi taranıyor" : "Exploring dropdown navigation menus and links", coords: { x: 350, y: 90 } },
-      { type: "JOURNEY", label: lang === "tr" ? "Kritik kullanıcı akışları ve buton etkileşimleri deneniyor" : "Executing multi-step user journey scenarios", coords: { x: 260, y: 300 } },
-      { type: "GATE", label: lang === "tr" ? "WAF, Hata Sızıntısı ve DAST exploit probları çalıştırılıyor" : "Probing WAF resilience and DAST exploit canaries", coords: { x: 512, y: 220 } },
-      { type: "JOURNEY", label: lang === "tr" ? "Core Web Vitals SLA ve Bellek Profili çıkartılıyor" : "Profiling Core Web Vitals SLA and memory health", coords: { x: 512, y: 320 } },
-    ];
+    const STAGE_EVENTS =
+      auditMode === "ETHICAL_SECURITY"
+        ? [
+            {
+              type: "WAF",
+              label: isTr
+                ? `WAF & Ters Proxy mimarisi inceleniyor: ${domainName}`
+                : `Fingerprinting WAF & Reverse Proxy: ${domainName}`,
+              coords: { x: 280, y: 90 },
+            },
+            {
+              type: "CANARY",
+              label: isTr
+                ? "Güvenli SQLi & XSS kanaryaları ile hata sızıntısı test ediliyor"
+                : "Dispatching non-destructive SQLi/XSS error leakage canaries",
+              coords: { x: 512, y: 220 },
+            },
+            {
+              type: "BURST",
+              label: isTr
+                ? "Hız sınırı (429 Rate Limit) ve burst toleransı ölçülüyor"
+                : "Measuring rate-limit and micro-burst resilience",
+              coords: { x: 512, y: 350 },
+            },
+            {
+              type: "OPEN_DOOR",
+              label: isTr
+                ? "Hassas yollar (/.env, /.git/HEAD, yedek dosyalar) kontrol ediliyor"
+                : "Checking exposed sensitive paths (/.env, /.git/HEAD, dumps)",
+              coords: { x: 350, y: 90 },
+            },
+            {
+              type: "TLS",
+              label: isTr
+                ? "TLS/SSL sertifika zinciri ve güvenlik başlıkları doğrulanıyor"
+                : "Validating TLS/SSL chain and HTTP security headers",
+              coords: { x: 660, y: 90 },
+            },
+            {
+              type: "GATE",
+              label: isTr
+                ? "Siber dayanıklılık skoru ve bulgu raporu derleniyor"
+                : "Compiling Cyber Resilience score and remediation plan",
+              coords: { x: 512, y: 320 },
+            },
+          ]
+        : [
+            {
+              type: "NAVIGATE",
+              label: isTr
+                ? `Hedef sayfaya bağlanılıyor: ${domainName}`
+                : `Connecting to target URL: ${domainName}`,
+              coords: { x: 280, y: 90 },
+            },
+            {
+              type: "COOKIE",
+              label: isTr
+                ? "Çerez ve KVKK onay pencereleri inceleniyor"
+                : "Inspecting cookie & privacy consent banners",
+              coords: { x: 750, y: 540 },
+            },
+            {
+              type: "SCROLL",
+              label: isTr
+                ? "Sayfa derinliği kaydırılarak görsel ve düzen tutarlılığı test ediliyor"
+                : "Scrolling viewport depth to audit layout & lazy assets",
+              coords: { x: 512, y: 350 },
+            },
+            {
+              type: "TYPE",
+              label: isTr
+                ? "Form ve arama alanları sınır değerleriyle test ediliyor"
+                : "Testing forms and search inputs with boundary values",
+              coords: { x: 660, y: 120 },
+            },
+            {
+              type: "MENU",
+              label: isTr
+                ? "Menüler, bağlantılar ve gezinme hiyerarşisi taranıyor"
+                : "Exploring navigation menus and link hierarchy",
+              coords: { x: 350, y: 110 },
+            },
+            {
+              type: "JOURNEY",
+              label: isTr
+                ? "Temel kullanıcı akışları ve buton etkileşimleri deneniyor"
+                : "Executing critical user flows and interactive controls",
+              coords: { x: 260, y: 300 },
+            },
+            {
+              type: "GATE",
+              label: isTr
+                ? "Güvenlik başlıkları, WAF direnci ve DAST kontrolleri çalışıyor"
+                : "Running security header, WAF resilience, and DAST checks",
+              coords: { x: 512, y: 220 },
+            },
+            {
+              type: "JOURNEY",
+              label: isTr
+                ? "Performans (Core Web Vitals) ve skor matrisi hazırlanıyor"
+                : "Profiling Core Web Vitals SLA and compiling scorecard",
+              coords: { x: 512, y: 320 },
+            },
+          ];
 
     let currentStageIdx = 0;
     stageInterval = setInterval(() => {
       if (!isSubscribed || !isActive) return;
       if (currentStageIdx < STAGE_EVENTS.length) {
         const ev = STAGE_EVENTS[currentStageIdx];
-        const now = new Date().toLocaleTimeString("tr-TR");
+        const now = new Date().toLocaleTimeString("tr-TR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
         const actionObj: ActionItem = {
           id: `stage_${currentStageIdx}_${Date.now()}`,
           type: "ACTION",
@@ -179,27 +324,35 @@ export default function LiveScreencastPanel({
       }
     }, 2800);
 
-    // Immediate HTTP Poller (Dual sync channel)
+    const mergeIncomingActions = (incoming: ActionItem[]) => {
+      if (!incoming || incoming.length === 0) return;
+      setActions((prev) => {
+        const seenLabels = new Set(prev.map((p) => p.label));
+        const additions: ActionItem[] = [];
+        for (const act of incoming) {
+          if (!seenLabels.has(act.label)) {
+            seenLabels.add(act.label);
+            additions.push(act);
+          }
+        }
+        // Keep the exact same array reference when nothing new arrived so scroll never jumps
+        if (additions.length === 0) return prev;
+        return [...prev, ...additions].slice(-200);
+      });
+    };
+
     const runHttpPoll = async () => {
       try {
         const res = await fetch(httpUrl);
         if (!res.ok) return;
         const data = await res.json();
+        if (!isSubscribed) return;
         if (data.latest_frame) {
           setFrame(data.latest_frame);
         }
         if (data.recent_actions && data.recent_actions.length > 0) {
-          setActions((prev) => {
-            const combined = [...prev];
-            for (const act of data.recent_actions) {
-              if (!combined.some((c) => c.label === act.label)) {
-                combined.push(act);
-              }
-            }
-            return combined;
-          });
-          const last = data.recent_actions[data.recent_actions.length - 1];
-          setActiveAction(last);
+          mergeIncomingActions(data.recent_actions);
+          setActiveAction(data.recent_actions[data.recent_actions.length - 1]);
         }
         if (data.total_frames) {
           setFrameCount(data.total_frames);
@@ -210,11 +363,9 @@ export default function LiveScreencastPanel({
       }
     };
 
-    // Run poll immediately on mount
     runHttpPoll();
-    pollInterval = setInterval(runHttpPoll, 400);
+    pollInterval = setInterval(runHttpPoll, 500);
 
-    // WebSocket Stream
     try {
       ws = new WebSocket(wsUrl);
 
@@ -232,20 +383,12 @@ export default function LiveScreencastPanel({
             setFrameCount((prev) => prev + 1);
             setConnected(true);
           } else if (payload.type === "ACTION") {
-            setActions((prev) => [...prev.slice(-40), payload]);
+            mergeIncomingActions([payload]);
             setActiveAction(payload);
           } else if (payload.type === "INIT_STATE") {
             if (payload.latest_frame) setFrame(payload.latest_frame);
             if (payload.recent_actions && payload.recent_actions.length > 0) {
-              setActions((prev) => {
-                const combined = [...prev];
-                for (const act of payload.recent_actions) {
-                  if (!combined.some((c) => c.label === act.label)) {
-                    combined.push(act);
-                  }
-                }
-                return combined;
-              });
+              mergeIncomingActions(payload.recent_actions);
               setActiveAction(payload.recent_actions[payload.recent_actions.length - 1]);
             }
             setConnected(true);
@@ -264,112 +407,74 @@ export default function LiveScreencastPanel({
       if (pollInterval) clearInterval(pollInterval);
       if (stageInterval) clearInterval(stageInterval);
     };
-  }, [targetUrl, isActive, lang]);
+  }, [targetUrl, domainName, isActive, lang, isTr, auditMode]);
 
-  function getBadgeIcon(actionType: string) {
-    switch (actionType) {
-      case "NAVIGATE":
-        return "🧭";
-      case "COOKIE":
-        return "🛡️";
-      case "SCROLL":
-        return "📜";
-      case "MENU":
-        return "📂";
-      case "TYPE":
-        return "✍️";
-      case "CLICK":
-        return "🖱️";
-      case "JOURNEY":
-        return "🚀";
-      case "GATE":
-        return "🛑";
-      case "WAF":
-        return "🏰";
-      case "CANARY":
-        return "🧪";
-      case "BURST":
-        return "⚡";
-      case "OPEN_DOOR":
-        return "🚪";
-      case "TLS":
-        return "🔒";
-      default:
-        return "⚡";
-    }
-  }
+  const activeBadge = activeAction ? getBadgeMeta(activeAction.action_type, lang) : null;
 
   return (
     <div className={`live-screencast-container ${isExpanded ? "expanded" : ""}`}>
       <div className="live-screencast-card">
-        {/* Top Browser Window Chrome */}
-        <div className="screencast-header">
-          <div className="screencast-window-controls">
-            <span className="dot dot-red" />
-            <span className="dot dot-yellow" />
-            <span className="dot dot-green" />
-          </div>
+        {/* Top Clean Control & Status Header */}
+        <div className="screencast-topbar">
+          <div className="screencast-topbar-left">
+            <div className="live-badge-indicator">
+              <span className="live-pulse-dot" />
+              <span className="live-badge-text">
+                {isActive
+                  ? isTr
+                    ? "CANLI TARAMA"
+                    : "LIVE SCAN"
+                  : isTr
+                    ? "TAMAMLANDI"
+                    : "COMPLETED"}
+              </span>
+            </div>
 
-          <div className="screencast-address-bar">
-            <span className="address-lock-icon">🔒</span>
-            <span className="address-url" title={targetUrl}>
-              {targetUrl || "https://target-application.local"}
-            </span>
-            <span className="address-live-tag">
-              {isActive ? "LIVE CHROMIUM DOM" : "AUDIT COMPLETED"}
-            </span>
-            {auditMode === "ETHICAL_SECURITY" ? (
-              <span className="address-persona-tag tag-cyber" title={lang === "tr" ? "Etik Beyaz Şapkalı Güvenlik Modu" : "Ethical White-Hat Security Mode"}>
-                🛡️ {lang === "tr" ? "Etik Siber Denetim" : "White-Hat Audit"}
+            <div className="screencast-target-meta">
+              <span className="screencast-domain-title" title={targetUrl}>
+                {domainName}
               </span>
-            ) : (
-              <span className="address-persona-tag" title="Aktif Kullanıcı Kimliği">
-                {activePersonaBadge.icon} {activePersonaBadge.title}
-              </span>
-            )}
+              {auditMode === "ETHICAL_SECURITY" ? (
+                <span className="address-persona-tag tag-cyber">
+                  {isTr ? "Etik Siber Denetim" : "White-Hat Security Audit"}
+                </span>
+              ) : (
+                <span className="address-persona-tag">
+                  {activePersonaBadge.icon}{" "}
+                  {isTr ? activePersonaBadge.titleTr : activePersonaBadge.titleEn}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="screencast-meta-actions">
-            {/* View Mode Toggle: Real Target Web vs Playwright CDP Frame */}
             <div className="viewport-viewmode-toggles">
               <button
                 type="button"
                 className={`viewmode-btn ${viewMode === "web" ? "active" : ""}`}
                 onClick={() => setViewMode("web")}
-                title={lang === "tr" ? "Hedef web sitesini canlı yansıt" : "Stream live target website"}
+                title={isTr ? "Hedef web sitesini canlı yansıt" : "Stream live target website"}
               >
-                🌐 {lang === "tr" ? "Gerçek Sayfa" : "Live Web"}
+                {isTr ? "Gerçek Sayfa" : "Live Web"}
               </button>
               <button
                 type="button"
                 className={`viewmode-btn ${viewMode === "cdp" ? "active" : ""}`}
                 onClick={() => setViewMode("cdp")}
-                title={lang === "tr" ? "Chromium Playwright ekran karesi" : "Chromium CDP screen capture"}
+                title={isTr ? "Chromium Playwright ekran görüntüsü" : "Chromium CDP screen capture"}
               >
-                📷 {lang === "tr" ? "Chromium Ekranı" : "Chromium CDP"} {frame ? "🟢" : ""}
+                {isTr ? "Chromium Ekranı" : "Chromium CDP"}
+                {frame && <span className="cdp-ready-dot" />}
               </button>
-            </div>
-
-            <div className="live-badge-indicator">
-              <span className="live-pulse-dot" />
-              <span className="live-badge-text">
-                {isActive
-                  ? lang === "tr"
-                    ? "CANLI YAYIN"
-                    : "LIVE STREAM"
-                  : lang === "tr"
-                  ? "TAMAMLANDI"
-                  : "COMPLETED"}
-              </span>
             </div>
 
             <button
               type="button"
               className="screencast-expand-btn"
               onClick={() => setIsExpanded(!isExpanded)}
-              title={isExpanded ? "Küçült" : "Genişlet"}
+              title={isExpanded ? (isTr ? "Küçült" : "Minimize") : isTr ? "Tam Ekran Genişlet" : "Expand"}
             >
-              {isExpanded ? "🗗" : "🗖"}
+              {isExpanded ? (isTr ? "Küçült" : "Exit") : isTr ? "Genişlet" : "Expand"}
             </button>
 
             {onClose && (
@@ -377,7 +482,7 @@ export default function LiveScreencastPanel({
                 type="button"
                 className="screencast-close-btn"
                 onClick={onClose}
-                title="Kapat"
+                title={isTr ? "Kapat" : "Close"}
               >
                 ✕
               </button>
@@ -385,13 +490,55 @@ export default function LiveScreencastPanel({
           </div>
         </div>
 
-        {/* Main Screencast Split Grid */}
+        {/* Clean Current Step Status Strip */}
+        <div className="screencast-stage-banner">
+          <div className="stage-banner-left">
+            {activeAction && activeBadge ? (
+              <>
+                <span className={`hud-action-badge ${activeAction.action_type.toLowerCase()}`}>
+                  {activeBadge.icon} {activeBadge.label}
+                </span>
+                <span className="stage-banner-text">{activeAction.label}</span>
+              </>
+            ) : (
+              <span className="stage-banner-text muted">
+                {isTr
+                  ? "Tarayıcı oturumu hazırlanıyor ve hedef sayfa analiz ediliyor..."
+                  : "Initializing browser session and inspecting target page..."}
+              </span>
+            )}
+          </div>
+          <div className="stage-banner-metrics">
+            <span className="stage-metric-chip">
+              {connected ? (isTr ? "Bağlı • Canlı Akış" : "Connected • Live") : isTr ? "Başlatılıyor" : "Starting"}
+            </span>
+            <span className="stage-metric-chip mono">
+              {frameCount > 0 ? `#${frameCount} kare` : `${actions.length} ${isTr ? "adım" : "steps"}`}
+            </span>
+          </div>
+        </div>
+
+        {/* Main Split Workspace: Left Browser Preview + Right Scrollable Action Log */}
         <div className="screencast-body-grid">
-          {/* Viewport Screen: REAL TARGET SITE VIEW */}
+          {/* Left: Clean Browser Viewport */}
           <div className="screencast-viewport-pane">
+            <div className="browser-chrome-bar">
+              <div className="screencast-window-controls">
+                <span className="dot dot-red" />
+                <span className="dot dot-yellow" />
+                <span className="dot dot-green" />
+              </div>
+              <div className="browser-url-pill" title={targetUrl}>
+                <span className="address-lock-icon">🔒</span>
+                <span className="address-url">{targetUrl || "https://example.com"}</span>
+              </div>
+              <span className="address-live-tag">
+                {viewMode === "web" ? "PROXY VIEW" : "CDP STREAM"}
+              </span>
+            </div>
+
             <div className="viewport-screen-stage">
               {viewMode === "web" ? (
-                /* 1. Real Target Website rendered live via Proxy Viewport */
                 <iframe
                   key={targetUrl}
                   src={proxyViewportUrl}
@@ -400,7 +547,6 @@ export default function LiveScreencastPanel({
                   sandbox="allow-same-origin allow-scripts allow-forms"
                 />
               ) : frame ? (
-                /* 2. Real CDP / Playwright Screen Frame */
                 <div className="viewport-image-wrapper">
                   <img
                     src={frame}
@@ -409,118 +555,149 @@ export default function LiveScreencastPanel({
                   />
                 </div>
               ) : (
-                /* 3. Waiting for Chromium frame */
                 <div className="viewport-waiting-cdp">
                   <div className="hud-empty-spinner" />
                   <p>
-                    {lang === "tr"
-                      ? "Chromium ekran karesi bekleniyor... Hedef sitenin kendisini anlık görmek için yukarıdaki 'Gerçek Sayfa' sekmesini seçebilirsiniz."
-                      : "Awaiting Chromium screen capture... Switch to 'Live Web' above to view the actual target site."}
+                    {isTr
+                      ? "Chromium ekran görüntüsü hazırlanıyor. Hedef siteyi hemen görmek için yukarıdan 'Gerçek Sayfa' görünümünü seçebilirsiniz."
+                      : "Waiting for Chromium frame. Switch to 'Live Web' above to preview immediately."}
                   </p>
                 </div>
               )}
 
-              {/* Dynamic Scanning Laser Beam Effect */}
-              <div className={`ai-laser-scanner ${auditMode === "ETHICAL_SECURITY" ? "cyber-laser-red" : ""}`} />
-
-              {/* Real-time Neon AI Pointer Cursor */}
-              <div
-                className={`ai-cursor-pulse ${auditMode === "ETHICAL_SECURITY" ? "cyber-reticle" : ""}`}
-                style={{
-                  left: `${cursorPos.x}%`,
-                  top: `${cursorPos.y}%`,
-                }}
-              >
-                <span className="ai-cursor-icon">{auditMode === "ETHICAL_SECURITY" ? "🎯" : "👆"}</span>
-                <span className="ai-cursor-tag">
-                  {auditMode === "ETHICAL_SECURITY"
-                    ? `🛡️ ${activeAction ? activeAction.action_type : (lang === "tr" ? "ETİK PROB" : "PROBE")}`
-                    : `${activePersonaBadge.icon} ${activeAction ? activeAction.action_type : activePersonaBadge.title}`}
-                </span>
-                <span className="ai-cursor-ripple" />
-              </div>
-
-              {/* Element Highlight Target Box */}
-              {activeAction && (
-                <div
-                  className={`ai-target-crosshair type-${activeAction.action_type.toLowerCase()}`}
-                  style={{
-                    left: `${cursorPos.x}%`,
-                    top: `${cursorPos.y}%`,
-                  }}
-                >
-                  <span className="ai-crosshair-label">
-                    {activeAction.target || activeAction.action_type}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Bottom HUD Overlay Bar */}
-            <div className="viewport-hud-ticker">
-              <div className="hud-metric-pill">
-                <span className="hud-label">FPS:</span>
-                <span className="hud-val">{connected ? "12 FPS (CDP)" : (isActive ? "10 FPS (Canlı)" : "Offline")}</span>
-              </div>
-              <div className="hud-metric-pill">
-                <span className="hud-label">Frames:</span>
-                <span className="hud-val">#{frameCount > 0 ? frameCount : (isActive ? Math.max(1, actions.length * 12) : 0)}</span>
-              </div>
-              <div className="hud-metric-pill">
-                <span className="hud-label">Target:</span>
-                <span className="hud-val" style={{ color: "#a5b4fc" }}>{domainName}</span>
-              </div>
-              {activeAction && (
-                <div className="hud-active-step-pill">
-                  <span className="hud-step-icon">
-                    {getBadgeIcon(activeAction.action_type)}
-                  </span>
-                  <span className="hud-step-text">{activeAction.label}</span>
-                </div>
+              {isActive && (
+                <>
+                  <div
+                    className={`ai-laser-scanner ${
+                      auditMode === "ETHICAL_SECURITY" ? "cyber-laser-red" : ""
+                    }`}
+                  />
+                  <div
+                    className={`ai-cursor-pulse ${
+                      auditMode === "ETHICAL_SECURITY" ? "cyber-reticle" : ""
+                    }`}
+                    style={{
+                      left: `${cursorPos.x}%`,
+                      top: `${cursorPos.y}%`,
+                    }}
+                  >
+                    <span className="ai-cursor-icon">
+                      {auditMode === "ETHICAL_SECURITY" ? "🎯" : "👆"}
+                    </span>
+                    <span className="ai-cursor-tag">
+                      {activeBadge
+                        ? activeBadge.label
+                        : isTr
+                          ? "DENETİM"
+                          : "AUDIT"}
+                    </span>
+                  </div>
+                </>
               )}
             </div>
           </div>
 
-          {/* Action HUD Feed Sidebar */}
-          <div className="screencast-action-hud-pane">
+          {/* Right: Independent Scrollable Interaction Timeline */}
+          <aside className="screencast-action-hud-pane">
             <div className="hud-pane-header">
-              <span className="hud-pane-title">
-                ⚡ {lang === "tr" ? "Canlı AI Eylem Akışı (Action HUD)" : "Live AI Action Stream"}
-              </span>
-              <span className="hud-step-count">{actions.length} {lang === "tr" ? "eylem" : "actions"}</span>
+              <div className="hud-pane-title-wrap">
+                <span className="hud-pane-title">
+                  {isTr ? "Etkileşim Akışı" : "Interaction Log"}
+                </span>
+                <span className="hud-step-count">{actions.length}</span>
+              </div>
+
+              <div className="hud-scroll-controls">
+                {actions.length > 3 && (
+                  <button
+                    type="button"
+                    className="hud-ctrl-btn"
+                    onClick={scrollToTop}
+                    title={isTr ? "En baştaki ilk adıma çık" : "Jump to first step"}
+                  >
+                    ↑ {isTr ? "En Baş" : "Top"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`hud-ctrl-btn ${autoFollow ? "active" : ""}`}
+                  onClick={() => {
+                    if (autoFollow) {
+                      setAutoFollow(false);
+                    } else {
+                      scrollToBottom();
+                    }
+                  }}
+                  title={
+                    autoFollow
+                      ? isTr
+                        ? "Yeni adımlar geldikçe otomatik aşağı kaydırır (Durdurmak için tıklayın)"
+                        : "Auto-following latest step"
+                      : isTr
+                        ? "En son adıma dön ve canlı takibi aç"
+                        : "Resume auto-follow"
+                  }
+                >
+                  {autoFollow
+                    ? isTr
+                      ? "Takip Açık"
+                      : "Following"
+                    : isTr
+                      ? "↓ En Sona"
+                      : "↓ Latest"}
+                </button>
+              </div>
             </div>
 
-            <div className="hud-actions-scroll-list">
+            <div
+              ref={hudListRef}
+              onScroll={handleHudScroll}
+              className="hud-actions-scroll-list"
+            >
               {actions.length === 0 ? (
                 <div className="hud-empty-state">
                   <span className="hud-empty-spinner" />
                   <p>
-                    {lang === "tr"
-                      ? "Otonom etkileşimler bekleniyor..."
-                      : "Awaiting autonomous interactions..."}
+                    {isTr
+                      ? "Otonom etkileşimler başlatılıyor..."
+                      : "Starting autonomous interactions..."}
                   </p>
                 </div>
               ) : (
-                actions.map((act, index) => (
-                  <div
-                    key={act.id || index}
-                    className={`hud-action-row ${
-                      index === actions.length - 1 ? "latest" : ""
-                    }`}
-                  >
-                    <span className="hud-action-time">{act.time}</span>
-                    <span className={`hud-action-badge ${act.action_type.toLowerCase()}`}>
-                      {getBadgeIcon(act.action_type)} {act.action_type}
-                    </span>
-                    <span className="hud-action-label" title={act.label}>
-                      {act.label}
-                    </span>
-                  </div>
-                ))
+                actions.map((act, index) => {
+                  const badge = getBadgeMeta(act.action_type, lang);
+                  const isLatest = index === actions.length - 1;
+                  return (
+                    <div
+                      key={act.id || `${act.action_type}_${index}`}
+                      className={`hud-action-row ${isLatest ? "latest" : ""}`}
+                    >
+                      <div className="hud-action-top">
+                        <span className="hud-step-num">#{String(index + 1).padStart(2, "0")}</span>
+                        <span className={`hud-action-badge ${act.action_type.toLowerCase()}`}>
+                          {badge.icon} {badge.label}
+                        </span>
+                        <span className="hud-action-time">{act.time}</span>
+                      </div>
+                      <div className="hud-action-label" title={act.label}>
+                        {act.label}
+                      </div>
+                    </div>
+                  );
+                })
               )}
-              <div ref={actionsEndRef} />
             </div>
-          </div>
+
+            {!autoFollow && actions.length > 0 && (
+              <button
+                type="button"
+                className="hud-resume-float-btn"
+                onClick={scrollToBottom}
+              >
+                ↓ {isTr ? "Yeni adımlara dön (Canlı Takip)" : "Back to latest (Auto-follow)"}
+              </button>
+            )}
+          </aside>
         </div>
       </div>
     </div>

@@ -959,8 +959,9 @@ export default function ScanDashboard() {
 
         {/* B. Tarama Sırasında: Canlı HUD ve Ekran Kaydı */}
         {loading && (
-          <div style={{ maxWidth: 900, margin: "0 auto", padding: "0 20px" }}>
+          <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 20px" }}>
             <LiveScreencastPanel
+              key={url}
               targetUrl={url}
               isActive={true}
               lang={lang}
