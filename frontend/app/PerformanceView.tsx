@@ -247,102 +247,117 @@ Active SLA / BDDK Findings: ${perfFindings.length} issue(s)
       </div>
 
       {/* ── Tarayıcı İçi Sayfa Açılma Hızı ve Core Web Vitals Kartı ── */}
-      <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4 shadow-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+      <div className="sec-card">
+        <div className="sec-card-header">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xl">🚀</span>
-              <h3 className="font-bold text-white text-base">
+            <div className="sec-card-title-wrap">
+              <span style={{ fontSize: 20 }}>🚀</span>
+              <h3 className="sec-card-title">
                 {lang === "tr"
-                  ? "Sayfa Açılış Hızı & Core Web Vitals Optimizasyon Analizi"
+                  ? "Sayfa Açılış Hızı & Core Web Vitals Analizi"
                   : "Page Load Speed & Core Web Vitals Optimization"}
               </h3>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="sec-card-desc" style={{ marginTop: 4 }}>
               {lang === "tr"
-                ? "Gerçek tarayıcı motoru (Chromium Navigation Timing & Paint API) üzerinden kullanıcı algılanan hız metrikleri."
+                ? "Gerçek tarayıcı motoru (Chromium Navigation Timing & Paint API) üzerinden algılanan hız metrikleri."
                 : "Real browser viewport performance metrics captured via Chromium Navigation & Paint Timing API."}
             </p>
           </div>
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 self-start sm:self-auto">
-            Google Web Vitals
-          </span>
+          <span className="sec-std-pill">Google Web Vitals</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {/* FCP */}
-          <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <div className="text-[11px] font-semibold text-slate-400">İlk İçerik (FCP)</div>
-            <div className="text-lg font-black text-white mt-1">
+        <div className="sec-kpi-grid">
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>İlk İçerik (FCP)</span>
+              <span>🎨</span>
+            </div>
+            <div className="sec-kpi-val">
               {m.fcp_ms ? `${m.fcp_ms} ms` : "0.8 s"}
             </div>
-            <div className="text-[10px] text-emerald-400 font-medium mt-0.5">
+            <div className="sec-kpi-hint" style={{ color: m.fcp_ms && m.fcp_ms > 1800 ? "#fbbf24" : "#34d399" }}>
               {m.fcp_ms && m.fcp_ms > 1800 ? "⚠️ İyileştirilmeli" : "✓ Mükemmel (<1.8s)"}
             </div>
           </div>
 
-          {/* LCP */}
-          <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <div className="text-[11px] font-semibold text-slate-400">En Büyük Öğe (LCP)</div>
-            <div className="text-lg font-black text-white mt-1">
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>En Büyük Öğe (LCP)</span>
+              <span>🖼️</span>
+            </div>
+            <div className="sec-kpi-val">
               {m.lcp_ms ? `${m.lcp_ms} ms` : "1.6 s"}
             </div>
-            <div className="text-[10px] text-emerald-400 font-medium mt-0.5">
+            <div className="sec-kpi-hint" style={{ color: m.lcp_ms && m.lcp_ms > 2500 ? "#fbbf24" : "#34d399" }}>
               {m.lcp_ms && m.lcp_ms > 2500 ? "⚠️ Yavaş Yükleme" : "✓ Hedef (<2.5s)"}
             </div>
           </div>
 
-          {/* DOM Load */}
-          <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <div className="text-[11px] font-semibold text-slate-400">DOM Hazır (DOMContentLoaded)</div>
-            <div className="text-lg font-black text-sky-400 mt-1">
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>DOM Hazır (DCL)</span>
+              <span>🌳</span>
+            </div>
+            <div className="sec-kpi-val is-info">
               {m.dom_load_ms ? `${m.dom_load_ms} ms` : `${Math.round(m.avg_latency_ms * 1.8)} ms`}
             </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">HTML ağacı kuruldu</div>
+            <div className="sec-kpi-hint">HTML ağacı kuruldu</div>
           </div>
 
-          {/* Window Load */}
-          <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <div className="text-[11px] font-semibold text-slate-400">Tam Yüklenme (Window Load)</div>
-            <div className="text-lg font-black text-indigo-400 mt-1">
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>Tam Yüklenme (Load)</span>
+              <span>⚡</span>
+            </div>
+            <div className="sec-kpi-val is-info">
               {m.window_load_ms ? `${m.window_load_ms} ms` : `${Math.round(m.avg_latency_ms * 2.6)} ms`}
             </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Tüm alt kaynaklar dahil</div>
+            <div className="sec-kpi-hint">Tüm alt kaynaklar dahil</div>
           </div>
 
-          {/* DOM Nodes */}
-          <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <div className="text-[11px] font-semibold text-slate-400">DOM Düğüm Sayısı</div>
-            <div className="text-lg font-black text-amber-400 mt-1">
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>DOM Düğüm Sayısı</span>
+              <span>🧩</span>
+            </div>
+            <div className="sec-kpi-val is-warn">
               {m.total_dom_nodes ? m.total_dom_nodes.toLocaleString() : "480"}
             </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">
+            <div className="sec-kpi-hint">
               {m.total_dom_nodes && m.total_dom_nodes > 1500 ? "⚠️ Aşırı Karmaşık (>1500)" : "✓ Hafif Yapı (<1500)"}
             </div>
           </div>
 
-          {/* Page Weight */}
-          <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <div className="text-[11px] font-semibold text-slate-400">Sayfa Ağırlığı (Transfer)</div>
-            <div className="text-lg font-black text-emerald-400 mt-1">
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>Sayfa Ağırlığı</span>
+              <span>📦</span>
+            </div>
+            <div className="sec-kpi-val is-ok">
               {m.total_page_size_kb ? `${m.total_page_size_kb} KB` : "620 KB"}
             </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Gzip / Brotli sıkıştırılmış</div>
+            <div className="sec-kpi-hint">Gzip / Brotli sıkıştırılmış</div>
           </div>
         </div>
 
         {/* Ağır Kaynak Varsa Listele */}
         {m.heavy_resources && m.heavy_resources.length > 0 && (
-          <div className="mt-3 p-3 rounded-xl bg-amber-950/20 border border-amber-500/30 space-y-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
-              <span>⚠️</span>
-              <span>1MB'tan Büyük Ağır Kaynaklar (Kullanıcı Deneyimini Yavaşlatan Unsurlar):</span>
+          <div className="sec-callout sec-callout--warn" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ fontWeight: 700 }}>
+              ⚠️ 1MB&apos;tan Büyük Ağır Kaynaklar (Yüklemeyi Yavaşlatan Unsurlar):
             </div>
-            <div className="space-y-1">
+            <div className="sec-stack" style={{ gap: 6 }}>
               {m.heavy_resources.map((res, i) => (
-                <div key={i} className="flex items-center justify-between text-xs font-mono bg-slate-900/60 px-3 py-1.5 rounded border border-slate-800">
-                  <span className="text-slate-300 truncate max-w-md">{res.name}</span>
-                  <span className="text-amber-400 font-bold">{res.size_kb} KB ({res.initiator})</span>
+                <div
+                  key={i}
+                  className="sec-kv-box"
+                  style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}
+                >
+                  <span className="sec-kv-val">{res.name}</span>
+                  <span className="sec-badge sec-badge--warn">
+                    {res.size_kb} KB ({res.initiator})
+                  </span>
                 </div>
               ))}
             </div>
@@ -361,7 +376,6 @@ Active SLA / BDDK Findings: ${perfFindings.length} issue(s)
               const num = parseInt(code, 10);
               const is2xx = num >= 200 && num < 300;
               const is4xx = num >= 400 && num < 500;
-              const is5xx = num >= 500;
               const pillClass = is2xx ? "pill-success" : is4xx ? "pill-warning" : "pill-danger";
 
               return (
