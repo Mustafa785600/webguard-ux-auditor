@@ -11,49 +11,65 @@ interface ChaosEngineeringViewProps {
 
 const VERDICT_CONFIG: Record<
   ChaosVerdict,
-  { labelTr: string; labelEn: string; icon: string; badge: string }
+  { labelTr: string; labelEn: string; icon: string; badgeClass: string; cardClass: string }
 > = {
   RESILIENT: {
-    labelTr: "Dirençli & Şık Hata (Pass)",
+    labelTr: "Dirençli (Pass)",
     labelEn: "Resilient (Graceful)",
     icon: "🛡️",
-    badge: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+    badgeClass: "sec-badge--ok",
+    cardClass: "sec-card--ok",
   },
   DEGRADED: {
-    labelTr: "Kısmi Bozulma (Kabul Edilebilir)",
+    labelTr: "Kısmi Bozulma",
     labelEn: "Degraded Experience",
     icon: "⚠️",
-    badge: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+    badgeClass: "sec-badge--warn",
+    cardClass: "sec-card--warn",
   },
   CRASH_UNHANDLED: {
-    labelTr: "Yakalanmamış JS Çöküşü",
+    labelTr: "JS Çöküşü",
     labelEn: "Unhandled JS Crash",
     icon: "💥",
-    badge: "bg-rose-500/15 text-rose-400 border-rose-500/40",
+    badgeClass: "sec-badge--danger",
+    cardClass: "sec-card--danger",
   },
   WHITE_SCREEN_OF_DEATH: {
-    labelTr: "Kritik Beyaz Ekran (WSOD)",
+    labelTr: "Beyaz Ekran (WSOD)",
     labelEn: "White Screen of Death",
     icon: "☠️",
-    badge: "bg-rose-600/20 text-rose-300 border-rose-500/50 animate-pulse font-black",
+    badgeClass: "sec-badge--danger",
+    cardClass: "sec-card--danger",
   },
 };
+
+const ERROR_BOUNDARY_SNIPPET = `// React Error Boundary Örneği
+<ErrorBoundary fallback={<OfflineFallback />}>
+  <UserProfileAndOrders />
+</ErrorBoundary>`;
+
+const RETRY_SNIPPET = `// Axios / Fetch Üstel Geri Çekilme (Exponential Backoff)
+axiosRetry(axios, {
+  retries: 3,
+  retryDelay: axiosRetry.exponentialDelay,
+  retryCondition: (e) => e.response?.status === 500
+});`;
 
 export default function ChaosEngineeringView({
   report,
   lang = "tr",
 }: ChaosEngineeringViewProps) {
-  const [selectedExperiment, setSelectedExperiment] = useState<ChaosExperimentResult | null>(null);
+  const isTr = lang === "tr";
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   if (!report) {
     return (
-      <div className="p-8 text-center bg-slate-900/40 rounded-2xl border border-slate-800 space-y-3">
-        <span className="text-3xl">💥</span>
-        <h3 className="text-base font-bold text-white">
-          {lang === "tr" ? "Kaos Mühendisliği Verisi Bulunamadı" : "No Chaos Engineering Data Available"}
-        </h3>
-        <p className="text-sm text-slate-400 max-w-md mx-auto">
-          {lang === "tr"
+      <div className="sec-empty">
+        <span className="sec-empty-icon">💥</span>
+        <h3>{isTr ? "Kaos Mühendisliği Verisi Bulunamadı" : "No Chaos Engineering Data Available"}</h3>
+        <p>
+          {isTr
             ? "Bu tarama için ağ hata enjeksiyonu denetimi henüz yürütülmedi veya hedef sunucuya erişilemedi."
             : "Chaos fault injection audit was not executed for this scan or target was unreachable."}
         </p>
@@ -62,123 +78,140 @@ export default function ChaosEngineeringView({
   }
 
   const r = report;
-
-  const scoreColor =
+  const scoreTone =
     r.chaos_resilience_score >= 85
-      ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+      ? "is-ok"
       : r.chaos_resilience_score >= 60
-      ? "text-amber-400 border-amber-500/30 bg-amber-500/10"
-      : "text-rose-400 border-rose-500/30 bg-rose-500/10";
+      ? "is-warn"
+      : "is-danger";
+
+  function handleCopy(text: string, key: string) {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 2000);
+  }
 
   return (
-    <div className="space-y-6">
-      {/* ── 1. Başlık ve Kaos Dayanıklılık Skoru ──────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-rose-950/20 to-slate-900 border border-rose-500/20 p-6 shadow-2xl">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">💥</span>
-              <h2 className="text-xl font-bold text-white tracking-wide">
-                {lang === "tr"
+    <div className="sec-dash">
+      {/* ── 1. Başlık ve Kaos Dayanıklılık Skoru ── */}
+      <div className="sec-hero sec-hero--rose">
+        <div className="sec-hero-top">
+          <div className="sec-hero-main">
+            <div className="sec-title-row">
+              <span className="sec-title-icon">💥</span>
+              <h2 className="sec-title">
+                {isTr
                   ? "Kaos Mühendisliği ve Ağ Hata Enjeksiyonu"
                   : "Chaos Engineering & API Fault Injection"}
               </h2>
-              <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
-                Netflix & TestSprite Standardı
-              </span>
+              <span className="sec-std-pill">Netflix Chaos &amp; WSOD Guard</span>
             </div>
-            <p className="mt-1 text-sm text-slate-300 max-w-3xl leading-relaxed">
-              {lang === "tr"
-                ? "Arka plan API servislerine kontrollü HTTP 500 hataları, 3.5s ağ gecikmeleri ve bozuk JSON gövdeleri enjekte edilir. Arayüzün şık bir hata/loading gösterip göstermediği veya Beyaz Ekran Çöküşü (WSOD) yaşayıp yaşamadığı ölçülür."
-                : "Simulates production disasters by injecting HTTP 500 errors, network latency spikes, packet drops, and corrupted JSON payloads into background APIs to evaluate frontend fault resilience and error boundary coverage."}
+
+            <p className="sec-desc">
+              {isTr
+                ? "Arka plan API çağrılarına kontrollü HTTP 500 hataları, gecikme sıçramaları ve bozuk JSON enjekte edilerek arayüzün beyaz ekrana (WSOD) düşüp düşmediği ölçülür."
+                : "Injects controlled HTTP 500 faults, latency spikes, and corrupted JSON into background APIs to verify frontend fault tolerance."}
             </p>
           </div>
 
-          {/* Skor Kartı */}
-          <div className="flex items-center gap-3 bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
-            <div className="text-center px-4 border-r border-slate-800">
-              <div className={`text-3xl font-black ${scoreColor.split(" ")[0]}`}>
-                {r.chaos_resilience_score}/100
+          <div className="sec-score-panel">
+            <div className="sec-score-box">
+              <div className={`sec-score-val ${scoreTone}`}>
+                {r.chaos_resilience_score}
+                <span className="sec-score-denom">/100</span>
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                Kaos Direnç Skoru
-              </div>
+              <div className="sec-score-sub">{isTr ? "Kaos Direnci" : "Chaos Score"}</div>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="bg-emerald-950/30 border border-emerald-500/20 px-2.5 py-1.5 rounded-lg text-emerald-400 font-semibold">
-                🛡️ {r.resilient_experiments} Dirençli
+
+            <div className="sec-mini-stats">
+              <div className="sec-mini-stat sec-mini-stat--ok">
+                <span>🛡️</span>
+                <span>
+                  {r.resilient_experiments} {isTr ? "Dirençli" : "Resilient"}
+                </span>
               </div>
-              <div className="bg-amber-950/30 border border-amber-500/20 px-2.5 py-1.5 rounded-lg text-amber-400 font-semibold">
-                ⚠️ {r.degraded_experiments} Kısmi Bozulma
+              <div
+                className={`sec-mini-stat ${r.degraded_experiments > 0 ? "sec-mini-stat--warn" : ""}`}
+              >
+                <span>⚠️</span>
+                <span>
+                  {r.degraded_experiments} {isTr ? "Kısmi" : "Degraded"}
+                </span>
               </div>
-              <div className="bg-rose-950/30 border border-rose-500/20 px-2.5 py-1.5 rounded-lg text-rose-400 font-semibold">
-                💥 {r.crashed_experiments} JS Çöküşü
+              <div
+                className={`sec-mini-stat ${r.crashed_experiments > 0 ? "sec-mini-stat--danger" : ""}`}
+              >
+                <span>💥</span>
+                <span>
+                  {r.crashed_experiments} {isTr ? "JS Çöküşü" : "JS Crash"}
+                </span>
               </div>
-              <div className="bg-rose-950/50 border border-rose-500/30 px-2.5 py-1.5 rounded-lg text-rose-300 font-bold">
-                ☠️ {r.white_screens_count} Beyaz Ekran
+              <div
+                className={`sec-mini-stat ${r.white_screens_count > 0 ? "sec-mini-stat--danger" : ""}`}
+              >
+                <span>☠️</span>
+                <span>
+                  {r.white_screens_count} {isTr ? "Beyaz Ekran" : "WSOD"}
+                </span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* ── 2. Kaos Deneyleri Matrisi Kartları ────────────────────────────── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* ── 2. Kaos Deney Kartları ── */}
+      <div className="sec-grid-2">
         {r.experiments.map((exp: ChaosExperimentResult) => {
-          const cfg = VERDICT_CONFIG[exp.verdict];
+          const cfg = VERDICT_CONFIG[exp.verdict] || VERDICT_CONFIG.RESILIENT;
+          const isSelected = selectedId === exp.experiment_id;
+
           return (
             <div
               key={exp.experiment_id}
-              onClick={() => setSelectedExperiment(exp)}
-              className={`p-5 rounded-2xl border bg-slate-900/80 hover:border-indigo-500/50 cursor-pointer transition-all space-y-4 shadow-xl ${
-                exp.white_screen_detected
-                  ? "border-rose-500/50 bg-rose-950/15"
-                  : "border-slate-800"
+              onClick={() => setSelectedId(isSelected ? null : exp.experiment_id)}
+              className={`sec-card sec-card--clickable ${cfg.cardClass} ${
+                isSelected ? "sec-card--selected" : ""
               }`}
             >
-              <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">{cfg.icon}</span>
+              <div className="sec-card-header">
+                <div className="sec-card-title-wrap">
+                  <span>{cfg.icon}</span>
                   <div>
-                    <h3 className="font-bold text-white text-sm">{exp.name}</h3>
-                    <span className="text-[11px] font-mono text-slate-400">
+                    <h3 className="sec-card-title">{exp.name}</h3>
+                    <div className="sec-mono-chip" style={{ marginTop: 4 }}>
                       {exp.target_pattern} • {exp.duration_ms} ms
-                    </span>
+                    </div>
                   </div>
                 </div>
-                <span
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${cfg.badge}`}
-                >
-                  {lang === "tr" ? cfg.labelTr : cfg.labelEn}
+                <span className={`sec-badge ${cfg.badgeClass}`}>
+                  {isTr ? cfg.labelTr : cfg.labelEn}
                 </span>
               </div>
 
-              <div className="space-y-2 text-xs">
-                <div>
-                  <span className="text-slate-400 font-semibold">Enjekte Edilen Arıza: </span>
-                  <span className="text-slate-200">{exp.injected_fault_description}</span>
+              <div className="sec-kv-grid">
+                <div className="sec-kv-box">
+                  <div className="sec-kv-label">{isTr ? "Enjekte Edilen Arıza" : "Injected Fault"}</div>
+                  <div className="sec-kv-val">{exp.injected_fault_description}</div>
                 </div>
-                <div>
-                  <span className="text-slate-400 font-semibold">Kullanıcı Arayüzü Tepkisi: </span>
-                  <span className="text-indigo-300 font-medium">{exp.ui_reaction}</span>
+                <div className="sec-kv-box">
+                  <div className="sec-kv-label">{isTr ? "Arayüz Tepkisi" : "UI Reaction"}</div>
+                  <div className="sec-kv-val is-info">{exp.ui_reaction}</div>
                 </div>
               </div>
 
-              {/* JS İstisnaları Varsa */}
               {exp.js_exceptions && exp.js_exceptions.length > 0 && (
-                <div className="p-2.5 rounded-lg bg-rose-950/30 border border-rose-500/20 text-[11px] font-mono text-rose-300 space-y-1">
-                  <div className="font-bold flex items-center gap-1 text-rose-400">
-                    <span>⚠️</span>
-                    <span>Yakalanmamış İstemci İstisnası:</span>
-                  </div>
-                  <div className="truncate">{exp.js_exceptions[0]}</div>
+                <div className="sec-callout sec-callout--danger">
+                  <strong>⚠️ {isTr ? "İstemci İstisnası:" : "Client Exception:"}</strong>{" "}
+                  <code>{exp.js_exceptions[0]}</code>
                 </div>
               )}
 
               {exp.white_screen_detected && (
-                <div className="p-2.5 rounded-lg bg-rose-900/40 border border-rose-500/40 text-xs text-rose-200 font-bold flex items-center gap-2">
-                  <span>🚨</span>
-                  <span>Kritik Hata: Sayfa tamamen beyaz ekrana (WSOD) düştü!</span>
+                <div className="sec-callout sec-callout--danger">
+                  <strong>🚨 {isTr ? "Kritik Hata:" : "Critical:"}</strong>{" "}
+                  {isTr
+                    ? "Sayfa tamamen beyaz ekrana (WSOD) düştü!"
+                    : "Page suffered a White Screen of Death (WSOD)!"}
                 </div>
               )}
             </div>
@@ -186,45 +219,64 @@ export default function ChaosEngineeringView({
         })}
       </div>
 
-      {/* ── 3. Kurumsal SRE & Dayanıklılık İyileştirme Rehberi ────────────── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* React Error Boundary */}
-        <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-400">
-            <span>🛡️</span>
-            <span>React / Vue Error Boundary Koruması</span>
+      {/* ── 3. Kurumsal SRE & Dayanıklılık Şablonları ── */}
+      <div className="sec-grid-2">
+        <div className="sec-code-card">
+          <div className="sec-code-head">
+            <h4>
+              <span>🛡️</span>
+              <span>React / Vue Error Boundary</span>
+            </h4>
+            <button
+              type="button"
+              onClick={() => handleCopy(ERROR_BOUNDARY_SNIPPET, "err-boundary")}
+              className={`sec-copy-btn ${copiedKey === "err-boundary" ? "is-copied" : ""}`}
+            >
+              {copiedKey === "err-boundary"
+                ? isTr
+                  ? "Kopyalandı!"
+                  : "Copied!"
+                : isTr
+                ? "Kopyala"
+                : "Copy"}
+            </button>
           </div>
-          <p className="text-xs text-slate-300 leading-relaxed font-sans">
-            Sayfanın beyaz ekrana düşmesini (WSOD) engellemek için kritik sayfa bileşenlerini bir <strong>Error Boundary</strong> ile sarmalayın.
+          <p className="sec-card-desc">
+            {isTr
+              ? "Kritik bileşenleri Error Boundary ile sararak beyaz ekran (WSOD) çöküşlerini engelleyin."
+              : "Wrap critical UI trees in Error Boundaries to prevent White Screen crashes."}
           </p>
-          <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-300">
-            // React Error Boundary Örneği<br />
-            &lt;ErrorBoundary fallback=&#123;&lt;OfflineFallback /&gt;&#125;&gt;<br />
-            &nbsp;&nbsp;&lt;UserProfileAndOrders /&gt;<br />
-            &lt;/ErrorBoundary&gt;
-          </div>
+          <pre className="sec-pre">{ERROR_BOUNDARY_SNIPPET}</pre>
         </div>
 
-        {/* Retry & Circuit Breaker */}
-        <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
-            <span>🔌</span>
-            <span>Circuit Breaker & Üstel Geri Çekilme (Exponential Backoff)</span>
+        <div className="sec-code-card">
+          <div className="sec-code-head">
+            <h4>
+              <span>🔌</span>
+              <span>Circuit Breaker &amp; Retry</span>
+            </h4>
+            <button
+              type="button"
+              onClick={() => handleCopy(RETRY_SNIPPET, "retry")}
+              className={`sec-copy-btn ${copiedKey === "retry" ? "is-copied" : ""}`}
+            >
+              {copiedKey === "retry"
+                ? isTr
+                  ? "Kopyalandı!"
+                  : "Copied!"
+                : isTr
+                ? "Kopyala"
+                : "Copy"}
+            </button>
           </div>
-          <p className="text-xs text-slate-300 leading-relaxed font-sans">
-            Ağ kesintilerinde veya 500 hatalarında istekleri arka arkaya bombardımana tutmak yerine üstel geri çekilme (exponential backoff) ile 3 kez deneyin.
+          <p className="sec-card-desc">
+            {isTr
+              ? "Geçici 500 hatalarında ve ağ kopmalarında üstel geri çekilme (exponential backoff) uygulayın."
+              : "Apply exponential backoff retries during transient 500 errors or timeouts."}
           </p>
-          <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-300">
-            // Axios / Fetch Retry Örneği<br />
-            axiosRetry(axios, &#123;<br />
-            &nbsp;&nbsp;retries: 3,<br />
-            &nbsp;&nbsp;retryDelay: axiosRetry.exponentialDelay,<br />
-            &nbsp;&nbsp;retryCondition: (e) =&gt; e.response?.status === 500<br />
-            &#125;);
-          </div>
+          <pre className="sec-pre">{RETRY_SNIPPET}</pre>
         </div>
       </div>
     </div>
   );
 }
-

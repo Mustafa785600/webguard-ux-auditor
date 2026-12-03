@@ -15,55 +15,37 @@ interface CodebaseIntelligenceViewProps {
 
 const LAYER_CONFIG: Record<
   ArchitectureLayer,
-  { label: string; icon: string; bg: string; border: string; text: string; badge: string }
+  { label: string; icon: string; badgeClass: string }
 > = {
   FRONTEND_UI: {
     label: "Frontend & UI",
     icon: "🎨",
-    bg: "bg-sky-950/20",
-    border: "border-sky-500/30",
-    text: "text-sky-400",
-    badge: "bg-sky-500/10 text-sky-300 border-sky-500/30",
+    badgeClass: "sec-badge--info",
   },
   API_CONTROLLER: {
     label: "API Kontrolcüleri",
     icon: "⚡",
-    bg: "bg-amber-950/20",
-    border: "border-amber-500/30",
-    text: "text-amber-400",
-    badge: "bg-amber-500/10 text-amber-300 border-amber-500/30",
+    badgeClass: "sec-badge--warn",
   },
   SERVICE_LOGIC: {
     label: "İş Mantığı & Servisler",
     icon: "⚙️",
-    bg: "bg-emerald-950/20",
-    border: "border-emerald-500/30",
-    text: "text-emerald-400",
-    badge: "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
+    badgeClass: "sec-badge--ok",
   },
   SECURITY_GUARD: {
     label: "Güvenlik & Savunma",
     icon: "🛡️",
-    bg: "bg-rose-950/20",
-    border: "border-rose-500/30",
-    text: "text-rose-400",
-    badge: "bg-rose-500/10 text-rose-300 border-rose-500/30",
+    badgeClass: "sec-badge--danger",
   },
   DATA_MODEL: {
     label: "Veri Modelleri (Schema)",
     icon: "📦",
-    bg: "bg-purple-950/20",
-    border: "border-purple-500/30",
-    text: "text-purple-400",
-    badge: "bg-purple-500/10 text-purple-300 border-purple-500/30",
+    badgeClass: "sec-badge--purple",
   },
   INFRA_CONFIG: {
     label: "Altyapı & Yapılandırma",
     icon: "🔧",
-    bg: "bg-slate-900/40",
-    border: "border-slate-700/40",
-    text: "text-slate-300",
-    badge: "bg-slate-800 text-slate-300 border-slate-700",
+    badgeClass: "sec-badge--neutral",
   },
 };
 
@@ -74,204 +56,201 @@ export default function CodebaseIntelligenceView({
   const [loading, setLoading] = useState<boolean>(!initialReport);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedLayer, setSelectedLayer] = useState<string>("ALL");
-  const [selectedSymbol, setSelectedSymbol] = useState<CodeSymbolNode | null>(null);
+  const [selectedSymbolId, setSelectedSymbolId] = useState<string | null>(
+    initialReport?.symbols?.[0]?.id ?? null
+  );
   const [activeTab, setActiveTab] = useState<"SYMBOLS" | "FLOWS" | "PIPELINE">("SYMBOLS");
 
   useEffect(() => {
-    if (!report) {
-      setLoading(true);
-      getCodebaseIntelligence()
-        .then((data) => {
-          setReport(data);
-          if (data.symbols?.length > 0) {
-            setSelectedSymbol(data.symbols[0]);
-          }
-        })
-        .catch((err) => {
-          console.error("Codebase intelligence fetch failed:", err);
-        })
-        .finally(() => setLoading(false));
-    } else if (!selectedSymbol && report.symbols?.length > 0) {
-      setSelectedSymbol(report.symbols[0]);
-    }
-  }, [report, selectedSymbol]);
+    if (initialReport || report) return;
+    let cancelled = false;
+    getCodebaseIntelligence()
+      .then((data) => {
+        if (cancelled) return;
+        setReport(data);
+        if (data.symbols?.length > 0) {
+          setSelectedSymbolId(data.symbols[0].id);
+        }
+      })
+      .catch((err) => {
+        console.error("Codebase intelligence fetch failed:", err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialReport, report]);
 
   const filteredSymbols = useMemo(() => {
     if (!report?.symbols) return [];
+    const q = searchQuery.toLowerCase().trim();
     return report.symbols.filter((sym) => {
-      const matchesSearch =
-        sym.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        sym.file_path.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        sym.purpose_summary.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesLayer = selectedLayer === "ALL" || sym.layer === selectedLayer;
-      return matchesSearch && matchesLayer;
+      if (!matchesLayer) return false;
+      if (!q) return true;
+      return (
+        sym.name.toLowerCase().includes(q) ||
+        sym.file_path.toLowerCase().includes(q) ||
+        sym.purpose_summary.toLowerCase().includes(q)
+      );
     });
   }, [report, searchQuery, selectedLayer]);
 
+  const selectedSymbol: CodeSymbolNode | null = useMemo(() => {
+    if (!report?.symbols?.length) return null;
+    if (selectedSymbolId) {
+      const match = report.symbols.find((s) => s.id === selectedSymbolId);
+      if (match) return match;
+    }
+    return filteredSymbols[0] ?? report.symbols[0] ?? null;
+  }, [report, selectedSymbolId, filteredSymbols]);
+
+  async function handleRescan() {
+    setLoading(true);
+    try {
+      const data = await getCodebaseIntelligence();
+      setReport(data);
+      if (data.symbols?.length > 0) {
+        setSelectedSymbolId(data.symbols[0].id);
+      }
+    } catch (err) {
+      console.error("Codebase intelligence rescan failed:", err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center p-16 space-y-4">
-        <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm font-mono text-slate-400">
-          Kod tabanı AST hiyerarşisi taranıyor ve mimari bağlantılar çözümleniyor...
-        </p>
+      <div className="sec-empty">
+        <div className="cb-spinner" />
+        <h3>Kod Tabanı AST Hiyerarşisi Taranıyor...</h3>
+        <p>Mimari katmanlar, sembol bağımlılıkları ve etki yarıçapı (Blast Radius) çözümleniyor.</p>
       </div>
     );
   }
 
   if (!report) {
     return (
-      <div className="p-8 text-center bg-slate-900/50 rounded-xl border border-slate-800">
-        <p className="text-rose-400 text-sm font-semibold">
-          Kod tabanı mimari zeka raporu yüklenemedi. Backend servisinin çalıştığından emin olun.
-        </p>
+      <div className="sec-empty">
+        <span className="sec-empty-icon">🧬</span>
+        <h3>Kod Tabanı Mimari Zeka Raporu Yüklenemedi</h3>
+        <p>Backend servisinin çalıştığından emin olun ve tekrar deneyin.</p>
       </div>
     );
   }
 
+  const scoreTone =
+    report.architectural_health_score >= 85
+      ? "is-ok"
+      : report.architectural_health_score >= 65
+      ? "is-warn"
+      : "is-danger";
+
   return (
-    <div className="space-y-6">
-      {/* ── 1. Mimari Sağlık ve İstatistik Başlığı ───────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-900 border border-indigo-500/20 p-6 shadow-2xl">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">🧠</span>
-              <h2 className="text-xl font-bold text-white tracking-wide">
-                Bütünsel Kod Tabanı ve Mimari Zeka Motoru
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                A+ Bütünsel Kavrama
-              </span>
+    <div className="sec-dash">
+      {/* ── 1. Mimari Sağlık ve İstatistik Başlığı ── */}
+      <div className="sec-hero sec-hero--indigo">
+        <div className="sec-hero-top">
+          <div className="sec-hero-main">
+            <div className="sec-title-row">
+              <span className="sec-title-icon">🧬</span>
+              <h2 className="sec-title">Bütünsel Kod Tabanı ve Mimari Zeka Motoru</h2>
+              <span className="sec-badge sec-badge--ok">A+ AST Analizi</span>
             </div>
-            <p className="mt-1 text-sm text-slate-300 max-w-3xl leading-relaxed">
-              Tüm projenin kaynak kodlarını tek parça halinde kavrar. Her bir kod bloğunun neden yazıldığını,
-              servisler arası çağrı hiyerarşisini, uçtan uca veri akışlarını ve değişiklik etki alanını (blast radius)
-              otonom olarak haritalar.
+
+            <p className="sec-desc">
+              Tüm projenin kaynak kodlarını tarayarak her sembolün amacını, katman dağılımını,
+              uçtan uca veri akışlarını ve değişiklik etki yarıçapını (Blast Radius) haritalar.
             </p>
+
+            {report.detected_frameworks?.length > 0 && (
+              <div className="sec-chip-row">
+                <span className="sec-chip-label">Teknolojiler:</span>
+                {report.detected_frameworks.map((fw) => (
+                  <span key={fw} className="sec-mono-chip">
+                    {fw}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Hızlı Sağlık Göstergesi */}
-          <div className="flex items-center gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
-            <div className="text-center px-3 border-r border-slate-800">
-              <div className="text-2xl font-black text-emerald-400">
-                {report.architectural_health_score}/100
+          <div className="sec-score-panel">
+            <div className="sec-score-box">
+              <div className={`sec-score-val ${scoreTone}`}>
+                {report.architectural_health_score}
+                <span className="sec-score-denom">/100</span>
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                Mimari Sağlık
-              </div>
+              <div className="sec-score-sub">Mimari Sağlık</div>
             </div>
-            <div className="text-center px-3 border-r border-slate-800">
-              <div className="text-xl font-bold text-white">{report.total_files}</div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                Dosya
+
+            <div className="sec-mini-stats">
+              <div className="sec-mini-stat">
+                <span>📁</span>
+                <span>{report.total_files} Dosya</span>
               </div>
-            </div>
-            <div className="text-center px-3 border-r border-slate-800">
-              <div className="text-xl font-bold text-sky-400">
-                {report.total_lines_of_code.toLocaleString()}
+              <div className="sec-mini-stat sec-mini-stat--info">
+                <span>📏</span>
+                <span>{report.total_lines_of_code.toLocaleString()} Satır</span>
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                Satır (LOC)
+              <div className="sec-mini-stat">
+                <span>🧩</span>
+                <span>{report.total_symbols} Sembol</span>
               </div>
-            </div>
-            <div className="text-center px-3">
-              <div className="text-xl font-bold text-indigo-400">{report.total_symbols}</div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                Sembol/Bileşen
+              <div className="sec-mini-stat sec-mini-stat--ok">
+                <span>🌊</span>
+                <span>{report.full_stack_flows?.length || 0} Akış</span>
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Framework Etiketleri */}
-        <div className="mt-4 pt-4 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400 font-medium mr-1">Bağlantılı Teknolojiler:</span>
-          {report.detected_frameworks?.map((fw) => (
-            <span
-              key={fw}
-              className="px-2 py-0.5 rounded text-[11px] font-mono bg-slate-800/80 text-slate-300 border border-slate-700"
-            >
-              {fw}
-            </span>
-          ))}
         </div>
       </div>
 
-      {/* ── 2. Görünüm Sekmeleri (Semboller / Sistem Akışları / Mimari Boru Hattı) */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div className="flex items-center gap-2">
+      {/* ── 2. Görünüm Sekmeleri ── */}
+      <div className="sec-toolbar" style={{ padding: "10px 14px" }}>
+        <div className="sec-filter-row">
           <button
+            type="button"
             onClick={() => setActiveTab("SYMBOLS")}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-              activeTab === "SYMBOLS"
-                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
-                : "text-slate-400 hover:text-white hover:bg-slate-800/50"
-            }`}
+            className={`sec-tab-btn ${activeTab === "SYMBOLS" ? "is-active" : ""}`}
           >
-            🧩 Sembol ve Kod Müfettişi ({report.total_symbols})
+            <span>🧩 Sembol Müfettişi</span>
+            <span className="sec-tab-count">{report.total_symbols}</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("FLOWS")}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-              activeTab === "FLOWS"
-                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
-                : "text-slate-400 hover:text-white hover:bg-slate-800/50"
-            }`}
+            className={`sec-tab-btn ${activeTab === "FLOWS" ? "is-active" : ""}`}
           >
-            🔄 Uçtan Uca Sistem Akışları ({report.full_stack_flows?.length || 0})
+            <span>🔄 Uçtan Uca Akışlar</span>
+            <span className="sec-tab-count">{report.full_stack_flows?.length || 0}</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("PIPELINE")}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-              activeTab === "PIPELINE"
-                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
-                : "text-slate-400 hover:text-white hover:bg-slate-800/50"
-            }`}
+            className={`sec-tab-btn ${activeTab === "PIPELINE" ? "is-active" : ""}`}
           >
-            🏛️ 5 Katmanlı Mimari Boru Hattı
+            <span>🏛️ 5 Katmanlı Mimari</span>
           </button>
         </div>
 
-        <button
-          onClick={() => {
-            setLoading(true);
-            getCodebaseIntelligence().then((d) => {
-              setReport(d);
-              setLoading(false);
-            });
-          }}
-          className="text-xs text-slate-400 hover:text-white flex items-center gap-1.5 px-3 py-1.5 bg-slate-800/60 hover:bg-slate-800 rounded-lg border border-slate-700 transition"
-        >
-          <span>↻</span> Yeniden Tara
+        <button type="button" onClick={handleRescan} className="sec-copy-btn">
+          ↻ Yeniden Tara
         </button>
       </div>
 
-      {/* ── TAB 1: SEMBOL VE KOD MÜFETTİŞİ (Neden Yazıldı? & Etki Alanı) ── */}
+      {/* ── TAB 1: SEMBOL VE KOD MÜFETTİŞİ ── */}
       {activeTab === "SYMBOLS" && (
-        <div className="space-y-4">
-          {/* Arama & Katman Filtreleri */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <span className="absolute inset-y-0 left-3 flex items-center text-slate-500 text-sm">
-                🔍
-              </span>
-              <input
-                type="text"
-                placeholder="Kod adına, fonksiyona, dosyaya veya amaca göre ara..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-              />
-            </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+        <div className="sec-stack">
+          <div className="sec-toolbar">
+            <div className="sec-filter-row">
               <button
+                type="button"
                 onClick={() => setSelectedLayer("ALL")}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                  selectedLayer === "ALL"
-                    ? "bg-slate-700 text-white"
-                    : "bg-slate-900 text-slate-400 hover:text-white"
-                }`}
+                className={`sec-filter-btn ${selectedLayer === "ALL" ? "is-active" : ""}`}
               >
                 Hepsi ({report.symbols.length})
               </button>
@@ -281,30 +260,37 @@ export default function CodebaseIntelligenceView({
                 if (count === 0) return null;
                 return (
                   <button
+                    type="button"
                     key={layer}
                     onClick={() => setSelectedLayer(layer)}
-                    className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition ${
-                      selectedLayer === layer
-                        ? `${cfg.badge} border shadow-sm`
-                        : "bg-slate-900 text-slate-400 hover:text-white border border-transparent"
-                    }`}
+                    className={`sec-filter-btn ${selectedLayer === layer ? "is-active" : ""}`}
                   >
-                    <span>{cfg.icon}</span>
-                    <span>{cfg.label}</span>
-                    <span className="opacity-70">({count})</span>
+                    {cfg.icon} {cfg.label} ({count})
                   </button>
                 );
               })}
             </div>
+
+            <div className="sec-search-wrap">
+              <span className="sec-search-icon">🔍</span>
+              <input
+                type="text"
+                placeholder="Sembol, dosya veya amaç ara..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="sec-search-input"
+              />
+            </div>
           </div>
 
-          {/* İki Panel: Sol Liste + Sağ Detay & Etki Alanı */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="cb-split-grid">
             {/* Sol Liste */}
-            <div className="lg:col-span-5 space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
+            <div className="cb-symbol-list">
               {filteredSymbols.length === 0 ? (
-                <div className="p-8 text-center bg-slate-900/30 rounded-xl border border-slate-800 text-slate-500 text-sm">
-                  Aramanıza uygun sembol bulunamadı.
+                <div className="sec-empty" style={{ padding: 28 }}>
+                  <span className="sec-empty-icon">🔍</span>
+                  <h4>Sembol Bulunamadı</h4>
+                  <p>Arama kriterinize veya seçili katmana uygun sembol yok.</p>
                 </div>
               ) : (
                 filteredSymbols.map((sym) => {
@@ -313,35 +299,46 @@ export default function CodebaseIntelligenceView({
                   return (
                     <div
                       key={sym.id}
-                      onClick={() => setSelectedSymbol(sym)}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                        isSelected
-                          ? "bg-indigo-950/40 border-indigo-500 shadow-md ring-1 ring-indigo-500/50"
-                          : "bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900"
+                      onClick={() => setSelectedSymbolId(sym.id)}
+                      className={`sec-card sec-card--clickable ${
+                        isSelected ? "sec-card--selected" : ""
                       }`}
+                      style={{ padding: "12px 14px", gap: 8 }}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-sm font-bold text-white truncate">
+                      <div className="sec-card-header">
+                        <span
+                          className="sec-card-title"
+                          style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 13 }}
+                        >
                           {sym.name}
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider border ${cfg.badge}`}
-                        >
+                        <span className={`sec-badge ${cfg.badgeClass}`}>
                           {cfg.icon} {sym.symbol_type}
                         </span>
                       </div>
 
-                      <div className="mt-1 text-xs text-slate-400 truncate font-mono">
+                      <div className="sec-mono-chip" style={{ alignSelf: "flex-start" }}>
                         {sym.file_path}:{sym.line_start}
                       </div>
 
-                      <p className="mt-2 text-xs text-slate-300 line-clamp-2 leading-relaxed">
+                      <p className="sec-card-desc" style={{ fontSize: 12 }}>
                         {sym.purpose_summary}
                       </p>
 
-                      <div className="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: 11,
+                          color: "#94a3b8",
+                          borderTop: "1px solid rgba(148,163,184,0.12)",
+                          paddingTop: 6,
+                        }}
+                      >
                         <span>Etki Alanı: {sym.blast_radius_score}</span>
-                        <span>Çağrılan: {sym.calls?.length || 0} | Çağıran: {sym.called_by?.length || 0}</span>
+                        <span>
+                          Çağrılan: {sym.calls?.length || 0} | Çağıran: {sym.called_by?.length || 0}
+                        </span>
                       </div>
                     </div>
                   );
@@ -349,72 +346,61 @@ export default function CodebaseIntelligenceView({
               )}
             </div>
 
-            {/* Sağ Detay & Mimari Amaç & Etki Alanı Kartı */}
-            <div className="lg:col-span-7">
+            {/* Sağ Detay Paneli */}
+            <div className="cb-detail-sticky">
               {selectedSymbol ? (
-                <div className="sticky top-6 rounded-2xl bg-slate-900/90 border border-slate-800 p-6 space-y-6 shadow-xl">
-                  {/* Başlık ve Katman */}
-                  <div className="border-b border-slate-800 pb-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl">
-                          {LAYER_CONFIG[selectedSymbol.layer]?.icon || "📦"}
-                        </span>
-                        <h3 className="text-lg font-bold font-mono text-white">
-                          {selectedSymbol.name}
-                        </h3>
-                      </div>
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-semibold border ${
-                          LAYER_CONFIG[selectedSymbol.layer]?.badge || "bg-slate-800 text-slate-300"
-                        }`}
-                      >
-                        {LAYER_CONFIG[selectedSymbol.layer]?.label}
+                <div className="sec-card">
+                  <div className="sec-card-header">
+                    <div className="sec-card-title-wrap">
+                      <span style={{ fontSize: 20 }}>
+                        {LAYER_CONFIG[selectedSymbol.layer]?.icon || "📦"}
                       </span>
+                      <h3
+                        className="sec-card-title"
+                        style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 16 }}
+                      >
+                        {selectedSymbol.name}
+                      </h3>
                     </div>
-
-                    <div className="mt-2 flex items-center gap-3 text-xs text-slate-400 font-mono">
-                      <span>📁 {selectedSymbol.file_path}</span>
-                      <span>•</span>
-                      <span>Satır: {selectedSymbol.line_start} - {selectedSymbol.line_end}</span>
-                    </div>
+                    <span
+                      className={`sec-badge ${
+                        LAYER_CONFIG[selectedSymbol.layer]?.badgeClass || "sec-badge--neutral"
+                      }`}
+                    >
+                      {LAYER_CONFIG[selectedSymbol.layer]?.label}
+                    </span>
                   </div>
 
-                  {/* Neden Yazıldı? (Mimari Amaç) */}
-                  <div className="p-4 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-400">
-                      <span>💡</span>
-                      <span>Neden Yazıldı? (Mimari Amaç & Varoluş Nedeni)</span>
-                    </div>
-                    <p className="text-sm text-slate-200 leading-relaxed font-sans">
-                      {selectedSymbol.purpose_summary}
-                    </p>
+                  <div className="sec-chip-row">
+                    <span className="sec-mono-chip">📁 {selectedSymbol.file_path}</span>
+                    <span className="sec-mono-chip">
+                      Satır {selectedSymbol.line_start} – {selectedSymbol.line_end}
+                    </span>
                   </div>
 
-                  {/* Değişiklik Etki Alanı (Blast Radius Analysis) */}
-                  <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
-                        <span>💥</span>
-                        <span>Değişiklik Etki Alanı (Blast Radius)</span>
+                  <div className="sec-callout sec-callout--info">
+                    <div className="sec-kv-label" style={{ color: "#a5b4fc" }}>
+                      💡 Neden Yazıldı? (Mimari Amaç)
+                    </div>
+                    <div>{selectedSymbol.purpose_summary}</div>
+                  </div>
+
+                  <div className="sec-kv-box">
+                    <div className="sec-card-header" style={{ marginBottom: 6 }}>
+                      <div className="sec-kv-label" style={{ margin: 0, color: "#fcd34d" }}>
+                        💥 Değişiklik Etki Alanı (Blast Radius)
                       </div>
-                      <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                      <span className="sec-badge sec-badge--warn">
                         Skor: {selectedSymbol.blast_radius_score}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400">
-                      Bu sembolde veya fonksiyonda yapılacak olası bir refactor veya imza değişikliğinde
-                      sistemin ne kadarının etkileneceğini gösterir.
+                    <p className="sec-card-desc" style={{ marginBottom: 8 }}>
+                      Bu sembolde yapılacak bir değişiklikten etkilenecek sistem genişliğini gösterir.
                     </p>
-
-                    <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                    <div className="sec-progress-track">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          selectedSymbol.blast_radius_score > 15
-                            ? "bg-rose-500"
-                            : selectedSymbol.blast_radius_score > 7
-                            ? "bg-amber-500"
-                            : "bg-emerald-500"
+                        className={`sec-progress-fill ${
+                          selectedSymbol.blast_radius_score > 15 ? "is-danger" : ""
                         }`}
                         style={{
                           width: `${Math.min(100, selectedSymbol.blast_radius_score * 4)}%`,
@@ -423,55 +409,40 @@ export default function CodebaseIntelligenceView({
                     </div>
                   </div>
 
-                  {/* Bağlantılı Noktalar: Kimleri Çağırıyor / Kimler Çağırıyor */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Bağımlı Olduğu Çağrılar */}
-                    <div className="p-3.5 rounded-xl bg-slate-950/40 border border-slate-800 space-y-2">
-                      <div className="text-xs font-semibold text-slate-400 flex items-center justify-between">
-                        <span>🔗 Çağırdığı Bileşenler</span>
-                        <span className="font-mono text-[11px] text-slate-500">
-                          {selectedSymbol.calls?.length || 0}
-                        </span>
+                  <div className="sec-grid-2">
+                    <div className="sec-kv-box">
+                      <div className="sec-kv-label">
+                        🔗 Çağırdığı Bileşenler ({selectedSymbol.calls?.length || 0})
                       </div>
                       {selectedSymbol.calls?.length > 0 ? (
-                        <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
+                        <div className="cb-call-list">
                           {selectedSymbol.calls.map((c, i) => (
-                            <div
-                              key={i}
-                              className="text-xs font-mono text-sky-400 bg-sky-950/30 px-2 py-1 rounded border border-sky-500/20 truncate"
-                            >
+                            <span key={i} className="sec-mono-chip" style={{ color: "#7dd3fc" }}>
                               ➔ {c}
-                            </div>
+                            </span>
                           ))}
                         </div>
                       ) : (
-                        <div className="text-xs text-slate-500 italic py-2">
+                        <div className="sec-card-desc" style={{ color: "#64748b" }}>
                           Doğrudan dış çağrı yapmıyor (Yaprak Düğüm).
                         </div>
                       )}
                     </div>
 
-                    {/* Bunu Çağıranlar (Upstream Invocations) */}
-                    <div className="p-3.5 rounded-xl bg-slate-950/40 border border-slate-800 space-y-2">
-                      <div className="text-xs font-semibold text-slate-400 flex items-center justify-between">
-                        <span>🎯 Bunu Çağıran Üst Sistemler</span>
-                        <span className="font-mono text-[11px] text-slate-500">
-                          {selectedSymbol.called_by?.length || 0}
-                        </span>
+                    <div className="sec-kv-box">
+                      <div className="sec-kv-label">
+                        🎯 Bunu Çağıranlar ({selectedSymbol.called_by?.length || 0})
                       </div>
                       {selectedSymbol.called_by?.length > 0 ? (
-                        <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
+                        <div className="cb-call-list">
                           {selectedSymbol.called_by.map((cb, i) => (
-                            <div
-                              key={i}
-                              className="text-xs font-mono text-emerald-400 bg-emerald-950/30 px-2 py-1 rounded border border-emerald-500/20 truncate"
-                            >
+                            <span key={i} className="sec-mono-chip" style={{ color: "#6ee7b7" }}>
                               ⬅ {cb}
-                            </div>
+                            </span>
                           ))}
                         </div>
                       ) : (
-                        <div className="text-xs text-slate-500 italic py-2">
+                        <div className="sec-card-desc" style={{ color: "#64748b" }}>
                           Giriş noktası veya bağımsız kontrolcü.
                         </div>
                       )}
@@ -479,8 +450,9 @@ export default function CodebaseIntelligenceView({
                   </div>
                 </div>
               ) : (
-                <div className="p-12 text-center bg-slate-900/30 rounded-2xl border border-slate-800 text-slate-500">
-                  İncelemek için sol taraftan bir sembol seçin.
+                <div className="sec-empty">
+                  <span className="sec-empty-icon">🧩</span>
+                  <p>İncelemek için sol listeden bir sembol seçin.</p>
                 </div>
               )}
             </div>
@@ -488,77 +460,59 @@ export default function CodebaseIntelligenceView({
         </div>
       )}
 
-      {/* ── TAB 2: UÇTAN UCA SİSTEM AKIŞLARI (FULL-STACK FLOWS) ────────── */}
+      {/* ── TAB 2: UÇTAN UCA SİSTEM AKIŞLARI ── */}
       {activeTab === "FLOWS" && (
-        <div className="space-y-4">
-          <p className="text-sm text-slate-400">
-            Sistemdeki ana işlevlerin kullanıcı arayüzünden backend servislerine ve veri modellerine kadar
-            nasıl bir bütün halinde çalıştığını gösteren uçtan uca mimari akışlar:
-          </p>
+        <div className="sec-stack">
+          <div className="sec-callout sec-callout--info">
+            Sistemdeki ana işlevlerin kullanıcı arayüzünden backend servislerine ve veri modellerine
+            uzanan uçtan uca mimari akışları:
+          </div>
 
-          <div className="grid grid-cols-1 gap-4">
-            {report.full_stack_flows?.map((flow: FullStackFlow) => (
-              <div
-                key={flow.id}
-                className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-indigo-500/50 transition-all space-y-4 shadow-lg"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-xl">🌊</span>
-                    <h3 className="font-bold text-white text-base">{flow.flow_name}</h3>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-md text-xs font-mono bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
-                    {flow.api_route}
-                  </span>
+          {report.full_stack_flows?.map((flow: FullStackFlow) => (
+            <div key={flow.id} className="sec-card">
+              <div className="sec-card-header">
+                <div className="sec-card-title-wrap">
+                  <span>🌊</span>
+                  <h3 className="sec-card-title">{flow.flow_name}</h3>
                 </div>
+                <span className="sec-mono-chip">{flow.api_route}</span>
+              </div>
 
-                <p className="text-sm text-slate-300 leading-relaxed">{flow.description}</p>
+              <p className="sec-card-desc">{flow.description}</p>
 
-                {/* Akış Adımları Boru Hattı */}
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                    Boru Hattı Yürütme Sırası (Pipeline Sequence):
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-3 py-1.5 rounded-lg text-xs font-mono bg-sky-950/40 text-sky-300 border border-sky-500/30">
-                      🎨 {flow.entry_point}
+              <div className="sec-kv-box">
+                <div className="sec-kv-label">Boru Hattı Yürütme Sırası</div>
+                <div className="cb-flow-chain">
+                  <span className="sec-badge sec-badge--info">🎨 {flow.entry_point}</span>
+                  <span className="cb-flow-arrow">➔</span>
+                  <span className="sec-badge sec-badge--warn">⚡ {flow.api_route}</span>
+                  <span className="cb-flow-arrow">➔</span>
+                  {flow.service_pipeline?.map((srv, idx) => (
+                    <span key={idx} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                      <span className="sec-badge sec-badge--ok">⚙️ {srv}</span>
+                      {idx < flow.service_pipeline.length - 1 && (
+                        <span className="cb-flow-arrow">➔</span>
+                      )}
                     </span>
-                    <span className="text-slate-600 font-bold">➔</span>
-                    <span className="px-3 py-1.5 rounded-lg text-xs font-mono bg-amber-950/40 text-amber-300 border border-amber-500/30">
-                      ⚡ {flow.api_route}
-                    </span>
-                    <span className="text-slate-600 font-bold">➔</span>
-                    {flow.service_pipeline?.map((srv, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <span className="px-2.5 py-1.5 rounded-lg text-xs font-mono bg-emerald-950/40 text-emerald-300 border border-emerald-500/30">
-                          ⚙️ {srv}
-                        </span>
-                        {idx < flow.service_pipeline.length - 1 && (
-                          <span className="text-slate-600 font-bold">➔</span>
-                        )}
-                      </div>
-                    ))}
-                    <span className="text-slate-600 font-bold">➔</span>
-                    <span className="px-3 py-1.5 rounded-lg text-xs font-mono bg-purple-950/40 text-purple-300 border border-purple-500/30">
-                      📦 {flow.model_schema}
-                    </span>
-                  </div>
+                  ))}
+                  <span className="cb-flow-arrow">➔</span>
+                  <span className="sec-badge sec-badge--purple">📦 {flow.model_schema}</span>
                 </div>
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* ── TAB 3: 5 KATMANLI MİMARİ BORU HATTI (LAYER VIEW) ──────────── */}
+      {/* ── TAB 3: 5 KATMANLI MİMARİ BORU HATTI ── */}
       {activeTab === "PIPELINE" && (
-        <div className="space-y-4">
-          <p className="text-sm text-slate-400">
-            Sistemin 5 katmanlı modüler mimarisi. Her katman bağımsız olarak test edilebilir,
-            değiştirilebilir ve genişletilebilir:
-          </p>
+        <div className="sec-stack">
+          <div className="sec-callout sec-callout--info">
+            Sistemin 5 katmanlı modüler mimarisi. Herhangi bir sembole tıklayarak detay müfettişine
+            geçebilirsiniz.
+          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <div className="cb-pipeline-grid">
             {(
               [
                 "FRONTEND_UI",
@@ -572,37 +526,41 @@ export default function CodebaseIntelligenceView({
               const layerSymbols = report.symbols.filter((s) => s.layer === layer);
 
               return (
-                <div
-                  key={layer}
-                  className={`rounded-2xl border p-4 space-y-3 ${cfg.bg} ${cfg.border}`}
-                >
-                  <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                    <div className="flex items-center gap-1.5">
-                      <span>{cfg.icon}</span>
-                      <h4 className={`text-xs font-bold uppercase tracking-wider ${cfg.text}`}>
-                        {cfg.label}
-                      </h4>
-                    </div>
-                    <span className="text-xs font-mono text-slate-400">({layerSymbols.length})</span>
+                <div key={layer} className="cb-layer-col">
+                  <div className="sec-card-header">
+                    <span className={`sec-badge ${cfg.badgeClass}`}>
+                      {cfg.icon} {cfg.label}
+                    </span>
+                    <span className="sec-tab-count">{layerSymbols.length}</span>
                   </div>
 
-                  <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+                  <div className="cb-layer-items">
                     {layerSymbols.map((sym) => (
-                      <div
+                      <button
+                        type="button"
                         key={sym.id}
                         onClick={() => {
-                          setSelectedSymbol(sym);
+                          setSelectedSymbolId(sym.id);
                           setActiveTab("SYMBOLS");
                         }}
-                        className="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800/80 hover:border-indigo-500/60 cursor-pointer transition text-left group"
+                        className="cb-layer-item"
                       >
-                        <div className="font-mono text-xs font-bold text-white group-hover:text-indigo-400 truncate">
+                        <div
+                          style={{
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: "#f8fafc",
+                            marginBottom: 4,
+                            wordBreak: "break-word",
+                          }}
+                        >
                           {sym.name}
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-400 line-clamp-2 leading-relaxed">
+                        <div style={{ fontSize: 11, color: "#94a3b8", lineHeight: 1.4 }}>
                           {sym.purpose_summary}
-                        </p>
-                      </div>
+                        </div>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -614,4 +572,3 @@ export default function CodebaseIntelligenceView({
     </div>
   );
 }
-

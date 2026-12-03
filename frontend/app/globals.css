@@ -10169,6 +10169,557 @@ body {
 .sec-check-icon.is-warn { color: #fbbf24; }
 .sec-check-icon.is-danger { color: #fb7185; }
 
+/* ── Progress Track & Viewport Helpers (Memory, Chaos, Multi-Viewport) ── */
+.sec-progress-track {
+  width: 100%;
+  height: 7px;
+  background: rgba(30, 41, 59, 0.85);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.sec-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #6366f1;
+  transition: width 0.35s ease;
+}
+
+.sec-progress-fill.is-danger {
+  background: #f43f5e;
+}
+
+.sec-card--clickable {
+  cursor: pointer;
+}
+
+.sec-card--clickable:hover {
+  border-color: rgba(99, 102, 241, 0.45);
+}
+
+.sec-card--selected {
+  border-color: rgba(99, 102, 241, 0.65);
+  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25);
+}
+
+.vp-split-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 5fr) minmax(320px, 7fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .vp-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vp-preview-stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-top: 6px;
+}
+
+.vp-device-frame {
+  border: 4px solid rgba(51, 65, 85, 0.9);
+  border-radius: 22px;
+  overflow-y: auto;
+  background: #020617;
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.6);
+  width: 100%;
+  max-height: 480px;
+}
+
+.vp-device-frame--mobile {
+  max-width: 280px;
+  max-height: 540px;
+}
+
+.vp-device-frame--tablet {
+  max-width: 360px;
+  max-height: 500px;
+}
+
+.vp-device-frame--full {
+  max-height: none;
+}
+
+.vp-device-notch {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 18px;
+  background: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vp-device-notch::after {
+  content: "";
+  width: 72px;
+  height: 6px;
+  border-radius: 999px;
+  background: #1e293b;
+}
+
+.vp-device-img {
+  width: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.vp-placeholder {
+  width: 100%;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 2px dashed rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  padding: 24px;
+  background: rgba(2, 6, 23, 0.45);
+  gap: 8px;
+}
+
+/* ── Codebase Intelligence AST Layout ── */
+.cb-spinner {
+  width: 38px;
+  height: 38px;
+  border: 3px solid rgba(99, 102, 241, 0.25);
+  border-top-color: #6366f1;
+  border-radius: 999px;
+  animation: cb-spin 0.8s linear infinite;
+}
+
+@keyframes cb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cb-split-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 5fr) minmax(340px, 7fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .cb-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cb-symbol-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 620px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.cb-detail-sticky {
+  position: sticky;
+  top: 20px;
+}
+
+.cb-call-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.cb-flow-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cb-flow-arrow {
+  color: #64748b;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.cb-pipeline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.cb-layer-col {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cb-layer-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.cb-layer-item {
+  appearance: none;
+  text-align: left;
+  width: 100%;
+  background: rgba(2, 6, 23, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+  padding: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cb-layer-item:hover {
+  border-color: rgba(99, 102, 241, 0.5);
+  background: rgba(30, 41, 59, 0.75);
+}
+
+/* ── Session Replay & Heatmap Visualizers ── */
+.sr-split-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 8fr) minmax(240px, 4fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+@media (max-width: 960px) {
+  .sr-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sr-stage {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  background: #020617;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.sr-wireframe {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.sr-wf-bar {
+  height: 24px;
+  background: #1e293b;
+  border-radius: 8px;
+}
+
+.sr-wf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.sr-wf-box {
+  height: 96px;
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px solid rgba(71, 85, 105, 0.5);
+  border-radius: 10px;
+}
+
+.sr-cursor {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  transition: left 0.16s ease-out, top 0.16s ease-out;
+  transform: translate(-2px, -2px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.sr-cursor-label {
+  margin-left: 16px;
+  margin-top: -4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #f8fafc;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.sr-ripple {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 2px solid #22d3ee;
+  animation: sr-ping 0.9s ease-out infinite;
+}
+
+.sr-ripple--rage {
+  width: 44px;
+  height: 44px;
+  border-color: #f43f5e;
+}
+
+@keyframes sr-ping {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.sr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sr-range {
+  width: 100%;
+  accent-color: #f59e0b;
+  cursor: pointer;
+}
+
+.sr-play-btn {
+  appearance: none;
+  background: #f59e0b;
+  color: #020617;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sr-play-btn:hover {
+  background: #fbbf24;
+}
+
+.sr-heatmap-canvas {
+  position: relative;
+  width: 100%;
+  height: 480px;
+  background: #020617;
+  border: 2px solid rgba(148, 163, 184, 0.2);
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 24px;
+}
+
+.sr-heatspot {
+  position: absolute;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.sr-heatspot:hover {
+  transform: translate(-50%, -50%) scale(1.2);
+  z-index: 25;
+}
+
+.sr-heatspot-tip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: #f8fafc;
+  white-space: nowrap;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.sr-heatspot:hover .sr-heatspot-tip {
+  display: block;
+}
+
+.sr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.sr-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  margin-right: 5px;
+}
+
+/* ── SEO Social Preview Mockups ── */
+.seo-preview-wrap {
+  max-width: 640px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.seo-serp-card {
+  background: #202124;
+  border: 1px solid #3c4043;
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.seo-og-card {
+  background: #242526;
+  border: 1px solid #3e4042;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.seo-x-card {
+  background: #000000;
+  border: 1px solid #2f3336;
+  border-radius: 14px;
+  overflow: hidden;
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.seo-slack-card {
+  background: #2b2d31;
+  border: 1px solid #3f4147;
+  border-left: 4px solid #06b6d4;
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.seo-img-banner {
+  width: 100%;
+  height: 190px;
+  background: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  position: relative;
+}
+
+.seo-img-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ── Incident Hub Platform Cards & Controls ── */
+.inc-select {
+  background: rgba(2, 6, 23, 0.8);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  outline: none;
+}
+
+.inc-dispatch-btn {
+  appearance: none;
+  background: linear-gradient(135deg, #0891b2, #2563eb);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inc-dispatch-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.inc-mockup {
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: #1a1d21;
+}
+
+.inc-mockup--teams {
+  background: #1f1f1f;
+  border-left: 4px solid #f43f5e;
+}
+
+.inc-mockup--discord {
+  background: #2b2d31;
+  border-left: 4px solid #f43f5e;
+}
+
+.inc-mockup--jira {
+  background: #1c2025;
+}
+
+.inc-mockup--siem {
+  background: #020617;
+  font-family: "JetBrains Mono", monospace;
+}
+
+
+
+
 
 
 

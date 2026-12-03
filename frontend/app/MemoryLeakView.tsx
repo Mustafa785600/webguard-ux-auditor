@@ -1,12 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type {
-  MemoryLeakReport,
-  MemoryLeakItem,
-  DetachedDOMCluster,
-  DanglingListenerItem,
-} from "@/types/scan";
+import type { MemoryLeakReport } from "@/types/scan";
 import type { Language } from "@/lib/i18n";
 
 interface MemoryLeakViewProps {
@@ -14,467 +9,7 @@ interface MemoryLeakViewProps {
   lang?: Language;
 }
 
-export default function MemoryLeakView({
-  report,
-  lang = "tr",
-}: MemoryLeakViewProps) {
-  const [activeTab, setActiveTab] = useState<"LEAKS" | "DETACHED_DOM" | "LISTENERS" | "REMEDIATION_GUIDE">("LEAKS");
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  if (!report) {
-    return (
-      <div className="p-8 text-center bg-slate-900/40 rounded-2xl border border-slate-800 space-y-3">
-        <span className="text-3xl">🧠</span>
-        <h3 className="text-base font-bold text-white">
-          {lang === "tr"
-            ? "Bellek ve DOM Sızıntı Denetim Verisi Bulunamadı"
-            : "No Memory & DOM Leak Profiling Data Available"}
-        </h3>
-        <p className="text-sm text-slate-400 max-w-md mx-auto">
-          {lang === "tr"
-            ? "Bu tarama için SPA bellek tüketimi, kopuk DOM ağaçları ve temizlenmemiş dinleyiciler henüz analiz edilmedi."
-            : "SPA memory consumption, detached DOM trees, and uncleaned event listeners have not been profiled yet."}
-        </p>
-      </div>
-    );
-  }
-
-  const r = report;
-
-  const scoreColor =
-    r.memory_health_score >= 85
-      ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
-      : r.memory_health_score >= 65
-      ? "text-amber-400 border-amber-500/30 bg-amber-500/10"
-      : "text-rose-400 border-rose-500/30 bg-rose-500/10";
-
-  const growthColor =
-    r.heap_metrics.growth_rate_status === "HEALTHY"
-      ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/30"
-      : r.heap_metrics.growth_rate_status === "MODERATE_RISK"
-      ? "text-amber-400 bg-amber-500/10 border-amber-500/30"
-      : "text-rose-400 bg-rose-500/10 border-rose-500/30";
-
-  function handleCopy(text: string, id: string) {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-  }
-
-  return (
-    <div className="space-y-6">
-      {/* ── 1. Başlık & Bellek Sağlık Skoru ───────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950/20 to-slate-900 border border-indigo-500/20 p-6 shadow-2xl">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">🧠</span>
-              <h2 className="text-xl font-bold text-white tracking-wide">
-                {lang === "tr"
-                  ? "SPA Bellek ve DOM Sızıntı Radarı"
-                  : "SPA Memory & DOM Leak Profiler"}
-              </h2>
-              <span className="px-3 py-0.5 rounded-full text-xs font-bold border bg-indigo-500/10 text-indigo-400 border-indigo-500/30">
-                Chrome DevTools Memory & W3C Standardı
-              </span>
-            </div>
-
-            <p className="mt-2 text-sm text-slate-300 max-w-3xl leading-relaxed">
-              {lang === "tr"
-                ? "Tek Sayfa Uygulamalarında (React / Next.js / Vue) bileşen unmount sonrası kopuk kalan DOM düğümlerini (Detached DOM Nodes), temizlenmemiş yetim event listener'ları ve kontrolsüz JS Heap büyümesini tespit eder."
-                : "Detects uncollected detached DOM nodes, dangling event listeners after component unmount, uncleaned timers/observers, and unbounded JS Heap growth in Single Page Apps."}
-            </p>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-400 font-semibold">
-                {lang === "tr" ? "Heap Durumu:" : "Heap Status:"}
-              </span>
-              <span className={`px-2.5 py-0.5 rounded-md border font-semibold ${growthColor}`}>
-                {r.heap_metrics.growth_rate_status === "HEALTHY"
-                  ? "Sağlıklı (Dengeli GC)"
-                  : r.heap_metrics.growth_rate_status === "MODERATE_RISK"
-                  ? "Orta Risk (+Büyüme Var)"
-                  : "Kritik Büyüme (Bloat Riski)"}
-              </span>
-              <span className="text-slate-500">|</span>
-              <span className="text-slate-400 font-semibold">
-                {lang === "tr" ? "Heap Büyüme Hızı:" : "Growth Delta:"}
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-indigo-300 font-mono text-[11px]">
-                +{r.heap_metrics.heap_growth_delta_mb} MB / Gezinme
-              </span>
-            </div>
-          </div>
-
-          {/* Bellek Sağlık Skoru */}
-          <div className="flex items-center gap-4 bg-slate-950/80 p-4 rounded-xl border border-slate-800 shrink-0">
-            <div className="text-right">
-              <div className="text-xs text-slate-400 font-medium">
-                {lang === "tr" ? "Bellek Sağlık Skoru" : "Memory Health Score"}
-              </div>
-              <div className="text-[11px] text-slate-500">
-                {r.total_leaks_count === 0
-                  ? (lang === "tr" ? "Kusursuz GC Temizliği" : "Clean Memory Retention")
-                  : `${r.total_leaks_count} ${lang === "tr" ? "Sızıntı Riski" : "Leak Risks"}`}
-              </div>
-            </div>
-            <div className={`px-4 py-2.5 rounded-xl border text-2xl font-black ${scoreColor}`}>
-              {r.memory_health_score}
-              <span className="text-xs font-normal text-slate-400 ml-0.5">/100</span>
-            </div>
-          </div>
-        </div>
-
-        {/* ── 2. Metrik İstatistik Çubukları & Heap Göstergesi ────────────── */}
-        <div className="mt-6 pt-5 border-t border-slate-800/80 grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-            <div className="text-xs text-slate-400 flex items-center justify-between">
-              <span>{lang === "tr" ? "Kullanılan JS Heap" : "Used JS Heap"}</span>
-              <span className="text-indigo-400 font-bold">{r.heap_metrics.used_js_heap_size_mb} MB</span>
-            </div>
-            <div className="mt-2 text-base font-bold text-white flex items-baseline gap-1">
-              <span>{r.heap_metrics.heap_utilization_pct}%</span>
-              <span className="text-[11px] text-slate-400 font-normal">/ {r.heap_metrics.total_js_heap_size_mb} MB</span>
-            </div>
-            <div className="mt-2 w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-              <div
-                className={`h-full transition-all duration-500 ${
-                  r.heap_metrics.heap_utilization_pct > 75 ? "bg-rose-500" : "bg-indigo-500"
-                }`}
-                style={{ width: `${Math.min(100, r.heap_metrics.heap_utilization_pct)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-            <div className="text-xs text-slate-400 flex items-center justify-between">
-              <span>{lang === "tr" ? "Kopuk DOM Düğümleri" : "Detached DOM Nodes"}</span>
-              <span className="text-amber-400 font-bold">~{r.detached_dom_nodes_count}</span>
-            </div>
-            <div className="mt-2 text-base font-bold text-white">
-              {r.detached_dom_nodes_count > 0 ? (
-                <span className="text-amber-300">
-                  {r.detached_dom_nodes_count} {lang === "tr" ? "Askıda Düğüm" : "Orphan Nodes"}
-                </span>
-              ) : (
-                <span className="text-emerald-400">{lang === "tr" ? "0 Düğüm (Temiz)" : "0 Nodes (Clean)"}</span>
-              )}
-            </div>
-            <div className="mt-1 text-[11px] text-slate-500">
-              {r.detached_clusters.length} {lang === "tr" ? "farklı portal kümesi" : "portal clusters"}
-            </div>
-          </div>
-
-          <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-            <div className="text-xs text-slate-400 flex items-center justify-between">
-              <span>{lang === "tr" ? "Yetim Event Listener" : "Dangling Listeners"}</span>
-              <span className="text-rose-400 font-bold">{r.dangling_listeners_count}</span>
-            </div>
-            <div className="mt-2 text-base font-bold text-white">
-              {r.dangling_listeners_count > 0 ? (
-                <span className="text-rose-300">
-                  {r.dangling_listeners_count} {lang === "tr" ? "Temizlenmemiş" : "Uncleaned"}
-                </span>
-              ) : (
-                <span className="text-emerald-400">{lang === "tr" ? "0 Dinleyici (Dengeli)" : "0 Cleaned"}</span>
-              )}
-            </div>
-            <div className="mt-1 text-[11px] text-slate-500">
-              {lang === "tr" ? "window/document dinleyicileri" : "global event bindings"}
-            </div>
-          </div>
-
-          <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-            <div className="text-xs text-slate-400 flex items-center justify-between">
-              <span>{lang === "tr" ? "Açık Zamanlayıcılar" : "Active Timers"}</span>
-              <span className="text-cyan-400 font-bold">{r.uncleaned_timers_count}</span>
-            </div>
-            <div className="mt-2 text-base font-bold text-white">
-              {r.uncleaned_timers_count > 0 ? (
-                <span className="text-amber-300">
-                  {r.uncleaned_timers_count} {lang === "tr" ? "setInterval" : "Intervals"}
-                </span>
-              ) : (
-                <span className="text-emerald-400">{lang === "tr" ? "Tümü Temizlendi" : "All Cleared"}</span>
-              )}
-            </div>
-            <div className="mt-1 text-[11px] text-slate-500">
-              {lang === "tr" ? "Periyodik polling döngüleri" : "Polling loop cycles"}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── 3. Alt Sekmeler (Navigation Tabs) ─────────────────────────────── */}
-      <div className="flex border-b border-slate-800 gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab("LEAKS")}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-xl transition-all border-b-2 flex items-center gap-2 ${
-            activeTab === "LEAKS"
-              ? "border-indigo-400 text-white bg-slate-900/80"
-              : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40"
-          }`}
-        >
-          <span>⚠️ {lang === "tr" ? "Tespit Edilen Sızıntılar" : "Detected Leaks"}</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300">
-            {r.leaks.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("DETACHED_DOM")}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-xl transition-all border-b-2 flex items-center gap-2 ${
-            activeTab === "DETACHED_DOM"
-              ? "border-indigo-400 text-white bg-slate-900/80"
-              : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40"
-          }`}
-        >
-          <span>🌲 {lang === "tr" ? "Kopuk DOM Ağaçları" : "Detached DOM Clusters"}</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300">
-            {r.detached_clusters.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("LISTENERS")}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-xl transition-all border-b-2 flex items-center gap-2 ${
-            activeTab === "LISTENERS"
-              ? "border-indigo-400 text-white bg-slate-900/80"
-              : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40"
-          }`}
-        >
-          <span>🎧 {lang === "tr" ? "Yetim Dinleyiciler" : "Dangling Listeners"}</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300">
-            {r.dangling_listeners.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("REMEDIATION_GUIDE")}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-xl transition-all border-b-2 flex items-center gap-2 ${
-            activeTab === "REMEDIATION_GUIDE"
-              ? "border-indigo-400 text-white bg-slate-900/80"
-              : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40"
-          }`}
-        >
-          <span>🛠️ {lang === "tr" ? "React/Next.js Çözüm Rehberi" : "Remediation Recipes"}</span>
-        </button>
-      </div>
-
-      {/* ── TAB 1: TESPİT EDİLEN SIZINTILAR (LEAKS) ────────────────────────── */}
-      {activeTab === "LEAKS" && (
-        <div className="space-y-4">
-          {r.leaks.length === 0 ? (
-            <div className="p-8 text-center bg-slate-900/40 rounded-xl border border-slate-800 space-y-2">
-              <span className="text-3xl">✨</span>
-              <h4 className="text-sm font-bold text-white">
-                {lang === "tr" ? "Hiçbir Bellek Sızıntısı Tespit Edilmedi" : "No Memory Leaks Detected"}
-              </h4>
-              <p className="text-xs text-slate-400">
-                {lang === "tr"
-                  ? "Tüm event listener'lar, zamanlayıcılar ve DOM referansları kurumsal standartlarda optimize edilmiştir."
-                  : "All event listeners, timers, and DOM references are cleaned up according to best practices."}
-              </p>
-            </div>
-          ) : (
-            r.leaks.map((leak, idx) => (
-              <div
-                key={idx}
-                className="bg-slate-900/60 rounded-xl border border-slate-800 p-5 space-y-3.5 hover:border-slate-700 transition-colors"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                        leak.severity === "CRITICAL"
-                          ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                          : leak.severity === "HIGH"
-                          ? "bg-orange-500/20 text-orange-300 border border-orange-500/30"
-                          : leak.severity === "MEDIUM"
-                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                          : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                      }`}
-                    >
-                      {leak.severity}
-                    </span>
-                    <h4 className="text-sm font-bold text-white">{leak.title}</h4>
-                  </div>
-                  {leak.component_or_symbol && (
-                    <span className="px-2.5 py-1 rounded bg-slate-950 border border-slate-800 text-xs font-mono text-indigo-300 self-start sm:self-auto">
-                      {leak.component_or_symbol}
-                    </span>
-                  )}
-                </div>
-
-                <div className="text-xs text-slate-300 leading-relaxed">
-                  {leak.impact_explanation}
-                </div>
-
-                <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800/80 text-xs font-mono text-slate-400">
-                  <span className="text-slate-500 mr-2">Metrik:</span>
-                  <span className="text-indigo-300">{leak.metric_snippet}</span>
-                </div>
-
-                {leak.remediation && (
-                  <div className="text-xs text-emerald-400 bg-emerald-500/5 border border-emerald-500/20 p-3 rounded-lg">
-                    <span className="font-semibold">{lang === "tr" ? "Çözüm Önerisi:" : "Remediation:"} </span>
-                    {leak.remediation}
-                  </div>
-                )}
-
-                {leak.code_fix_template && (
-                  <div className="relative mt-2">
-                    <pre className="p-3 bg-slate-950 rounded-lg border border-slate-800 text-[11px] font-mono text-emerald-300 overflow-x-auto leading-relaxed">
-                      {leak.code_fix_template}
-                    </pre>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(leak.code_fix_template!, `leak-${idx}`)}
-                      className="absolute top-2 right-2 px-2 py-1 text-[10px] rounded bg-slate-800 text-slate-300 hover:bg-slate-700 transition"
-                    >
-                      {copiedId === `leak-${idx}` ? (lang === "tr" ? "Kopyalandı!" : "Copied!") : (lang === "tr" ? "Kodu Kopyala" : "Copy Code")}
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* ── TAB 2: KOPUK DOM AĞAÇLARI (DETACHED DOM) ───────────────────────── */}
-      {activeTab === "DETACHED_DOM" && (
-        <div className="space-y-4">
-          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-300 leading-relaxed">
-            {lang === "tr"
-              ? "Kopuk DOM Düğümleri (Detached DOM Nodes), DOM ağacından silindiği halde JavaScript closure'ları, window referansları veya event dinleyicileri tarafından işaret edilmeye devam eden hayalet öğelerdir. Garbage Collector bu öğeleri serbest bırakamaz."
-              : "Detached DOM nodes are elements removed from the DOM tree that cannot be garbage-collected because they are still referenced by JS closures, global variables, or active event bindings."}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {r.detached_clusters.map((cluster, idx) => (
-              <div
-                key={idx}
-                className="bg-slate-900/60 rounded-xl border border-slate-800 p-4 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-1 rounded bg-slate-950 border border-slate-800 font-mono text-xs text-amber-300">
-                    &lt;{cluster.tag_name}&gt;
-                  </span>
-                  <span className="text-xs font-bold text-slate-400">
-                    ~{cluster.count} {lang === "tr" ? "Düğüm" : "Nodes"}
-                  </span>
-                </div>
-
-                <div className="text-xs text-slate-300 leading-relaxed">
-                  {cluster.description}
-                </div>
-
-                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                  <span className="text-slate-500 font-mono">
-                    Bileşen: {cluster.suspected_component || "Generic"}
-                  </span>
-                  <span className="text-indigo-400 font-bold font-mono">
-                    ~{(cluster.retained_size_bytes_est / 1024).toFixed(1)} KB
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB 3: YETİM EVENT LISTENER'LAR (LISTENERS) ─────────────────────── */}
-      {activeTab === "LISTENERS" && (
-        <div className="space-y-4">
-          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-300 leading-relaxed">
-            {lang === "tr"
-              ? "React ve Next.js bileşenlerinde useEffect içerisinde 'window.addEventListener' kullanıldığında temizleme (cleanup) fonksiyonu döndürülmezse, her rota değişiminde ve unmount işleminde yeni bir dinleyici eklenir ve bellek sızıntısına yol açar."
-              : "When using window.addEventListener inside React useEffect, failing to return a removeEventListener cleanup function causes duplicate listener accumulation on each route transition."}
-          </div>
-
-          <div className="space-y-4">
-            {r.dangling_listeners.map((item, idx) => (
-              <div
-                key={idx}
-                className="bg-slate-900/60 rounded-xl border border-slate-800 p-5 space-y-3"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                      {item.target_object}.{item.event_type}
-                    </span>
-                    <span className="text-xs text-slate-400">
-                      ({item.detected_count} {lang === "tr" ? "Adet Temizlenmemiş Dinleyici" : "Uncleaned Listeners"})
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    {item.suspected_pattern}
-                  </span>
-                </div>
-
-                <div className="relative">
-                  <pre className="p-3 bg-slate-950 rounded-lg border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed">
-                    {item.remediation_code}
-                  </pre>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(item.remediation_code, `listener-${idx}`)}
-                    className="absolute top-2 right-2 px-2 py-1 text-[10px] rounded bg-slate-800 text-slate-300 hover:bg-slate-700 transition"
-                  >
-                    {copiedId === `listener-${idx}` ? (lang === "tr" ? "Kopyalandı!" : "Copied!") : (lang === "tr" ? "Kodu Kopyala" : "Copy Fix")}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB 4: REACT / NEXT.JS ÇÖZÜM REHBERİ (REMEDIATION_GUIDE) ───────── */}
-      {activeTab === "REMEDIATION_GUIDE" && (
-        <div className="space-y-5">
-          <div className="bg-slate-900/60 rounded-xl border border-slate-800 p-5 space-y-4">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <span>🛡️</span>
-              <span>{lang === "tr" ? "Kurumsal Bellek İyileştirme İlkeleri" : "Enterprise Memory Best Practices"}</span>
-            </h4>
-            <ul className="space-y-2 text-xs text-slate-300">
-              {r.remediation_recipes.map((recipe, idx) => (
-                <li key={idx} className="flex items-start gap-2.5">
-                  <span className="text-emerald-400 font-bold">✓</span>
-                  <span>{recipe}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Hazır Custom useEventListener Hook */}
-          <div className="bg-slate-900/60 rounded-xl border border-slate-800 p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                <span>⚡</span>
-                <span>{lang === "tr" ? "Güvenli Özel Hook: useEventListener" : "Safe Hook: useEventListener"}</span>
-              </h4>
-              <button
-                type="button"
-                onClick={() =>
-                  handleCopy(
-                    `import { useEffect, useRef } from "react";\n\nexport function useEventListener<K extends keyof WindowEventMap>(\n  eventName: K,\n  handler: (event: WindowEventMap[K]) => void,\n  element = typeof window !== "undefined" ? window : null\n) {\n  const savedHandler = useRef(handler);\n  useEffect(() => {\n    savedHandler.current = handler;\n  }, [handler]);\n\n  useEffect(() => {\n    if (!element?.addEventListener) return;\n    const eventListener = (event: Event) => savedHandler.current(event as WindowEventMap[K]);\n    element.addEventListener(eventName, eventListener);\n    return () => element.removeEventListener(eventName, eventListener);\n  }, [eventName, element]);\n}`,
-                    "hook-listener"
-                  )
-                }
-                className="px-2.5 py-1 text-xs rounded bg-slate-800 text-slate-300 hover:bg-slate-700 transition"
-              >
-                {copiedId === "hook-listener" ? (lang === "tr" ? "Kopyalandı!" : "Copied!") : (lang === "tr" ? "Hook'u Kopyala" : "Copy Hook")}
-              </button>
-            </div>
-            <pre className="p-3 bg-slate-950 rounded-lg border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed">
-{`import { useEffect, useRef } from "react";
+const USE_EVENT_LISTENER_SNIPPET = `import { useEffect, useRef } from "react";
 
 export function useEventListener<K extends keyof WindowEventMap>(
   eventName: K,
@@ -492,34 +27,496 @@ export function useEventListener<K extends keyof WindowEventMap>(
     element.addEventListener(eventName, eventListener);
     return () => element.removeEventListener(eventName, eventListener);
   }, [eventName, element]);
-}`}
-            </pre>
-          </div>
+}`;
 
-          {/* WeakMap ile Güvenli GC Önbelleklemesi */}
-          <div className="bg-slate-900/60 rounded-xl border border-slate-800 p-5 space-y-3">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <span>🧹</span>
-              <span>{lang === "tr" ? "DOM Referanslarını Bellekte Tutmadan Önbellekleme (WeakMap)" : "Safe DOM Caching with WeakMap"}</span>
-            </h4>
-            <p className="text-xs text-slate-400">
-              {lang === "tr"
-                ? "Bileşenler unmount olduğunda GC'nin DOM elemanını otomatik silmesi için normal nesneler yerine WeakMap veya WeakRef kullanın."
-                : "Use WeakMap instead of standard Object/Map so the Garbage Collector can collect unmounted DOM elements automatically."}
-            </p>
-            <pre className="p-3 bg-slate-950 rounded-lg border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed">
-{`// DOM elemanları silindiğinde bellekte asılı kalmasını önler:
+const WEAKMAP_SNIPPET = `// DOM elemanları silindiğinde bellekte asılı kalmasını önler:
 const elementMetadataCache = new WeakMap<HTMLElement, { scrollPos: number }>();
 
 function cacheElementState(node: HTMLElement) {
   elementMetadataCache.set(node, { scrollPos: window.scrollY });
   // Node DOM'dan söküldüğünde WeakMap otomatik GC tarafından toplanır.
-}`}
-            </pre>
+}`;
+
+export default function MemoryLeakView({
+  report,
+  lang = "tr",
+}: MemoryLeakViewProps) {
+  const isTr = lang === "tr";
+  const [activeTab, setActiveTab] = useState<
+    "LEAKS" | "DETACHED_DOM" | "LISTENERS" | "REMEDIATION_GUIDE"
+  >("LEAKS");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  if (!report) {
+    return (
+      <div className="sec-empty">
+        <span className="sec-empty-icon">🧠</span>
+        <h3>
+          {isTr
+            ? "Bellek ve DOM Sızıntı Denetim Verisi Bulunamadı"
+            : "No Memory & DOM Leak Profiling Data Available"}
+        </h3>
+        <p>
+          {isTr
+            ? "Bu tarama için SPA bellek tüketimi, kopuk DOM ağaçları ve temizlenmemiş dinleyiciler henüz analiz edilmedi."
+            : "SPA memory consumption, detached DOM trees, and uncleaned event listeners have not been profiled yet."}
+        </p>
+      </div>
+    );
+  }
+
+  const r = report;
+  const scoreTone =
+    r.memory_health_score >= 85
+      ? "is-ok"
+      : r.memory_health_score >= 65
+      ? "is-warn"
+      : "is-danger";
+
+  const growthBadge =
+    r.heap_metrics.growth_rate_status === "HEALTHY"
+      ? "sec-badge--ok"
+      : r.heap_metrics.growth_rate_status === "MODERATE_RISK"
+      ? "sec-badge--warn"
+      : "sec-badge--danger";
+
+  const growthText =
+    r.heap_metrics.growth_rate_status === "HEALTHY"
+      ? isTr
+        ? "Sağlıklı (Dengeli GC)"
+        : "Healthy GC"
+      : r.heap_metrics.growth_rate_status === "MODERATE_RISK"
+      ? isTr
+        ? "Orta Risk (+Büyüme)"
+        : "Moderate Growth"
+      : isTr
+      ? "Kritik Büyüme (Bloat)"
+      : "Critical Growth";
+
+  function handleCopy(text: string, id: string) {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  return (
+    <div className="sec-dash">
+      {/* ── 1. Başlık, Skor & 4 Bellek KPI Kartı ── */}
+      <div className="sec-hero sec-hero--indigo">
+        <div className="sec-hero-top">
+          <div className="sec-hero-main">
+            <div className="sec-title-row">
+              <span className="sec-title-icon">🧠</span>
+              <h2 className="sec-title">
+                {isTr ? "SPA Bellek ve DOM Sızıntı Radarı" : "SPA Memory & DOM Leak Profiler"}
+              </h2>
+              <span className="sec-std-pill">Chrome Memory &amp; W3C</span>
+            </div>
+
+            <p className="sec-desc">
+              {isTr
+                ? "React / Next.js / Vue uygulamalarında bileşen kapandıktan sonra bellekte asılı kalan kopuk DOM düğümlerini, temizlenmemiş dinleyicileri ve JS Heap büyümesini tespit eder."
+                : "Detects detached DOM nodes, dangling event listeners, uncleaned timers, and unbounded JS Heap growth in SPAs."}
+            </p>
+
+            <div className="sec-chip-row">
+              <span className="sec-chip-label">{isTr ? "Heap Durumu:" : "Heap Status:"}</span>
+              <span className={`sec-badge ${growthBadge}`}>{growthText}</span>
+              <span className="sec-chip-label">{isTr ? "Büyüme Hızı:" : "Growth Delta:"}</span>
+              <span className="sec-mono-chip">
+                +{r.heap_metrics.heap_growth_delta_mb} MB / {isTr ? "Gezinme" : "Navigation"}
+              </span>
+            </div>
+          </div>
+
+          <div className="sec-score-panel">
+            <div className="sec-score-box" style={{ borderRight: "none", paddingRight: 0 }}>
+              <div className={`sec-score-val ${scoreTone}`}>
+                {r.memory_health_score}
+                <span className="sec-score-denom">/100</span>
+              </div>
+              <div className="sec-score-sub">
+                {r.total_leaks_count === 0
+                  ? isTr
+                    ? "Temiz GC"
+                    : "Clean GC"
+                  : `${r.total_leaks_count} ${isTr ? "Sızıntı" : "Leaks"}`}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="sec-kpi-grid">
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>{isTr ? "Kullanılan JS Heap" : "Used JS Heap"}</span>
+              <span>{r.heap_metrics.used_js_heap_size_mb} MB</span>
+            </div>
+            <div className="sec-kpi-val is-info">
+              {r.heap_metrics.heap_utilization_pct}%{" "}
+              <span className="sec-score-denom">/ {r.heap_metrics.total_js_heap_size_mb} MB</span>
+            </div>
+            <div className="sec-progress-track">
+              <div
+                className={`sec-progress-fill ${
+                  r.heap_metrics.heap_utilization_pct > 75 ? "is-danger" : ""
+                }`}
+                style={{ width: `${Math.min(100, r.heap_metrics.heap_utilization_pct)}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>{isTr ? "Kopuk DOM Düğümü" : "Detached DOM"}</span>
+              <span>🌲</span>
+            </div>
+            <div className={`sec-kpi-val ${r.detached_dom_nodes_count > 0 ? "is-warn" : "is-ok"}`}>
+              {r.detached_dom_nodes_count > 0
+                ? `${r.detached_dom_nodes_count} ${isTr ? "Düğüm" : "Nodes"}`
+                : isTr
+                ? "0 (Temiz)"
+                : "0 (Clean)"}
+            </div>
+            <div className="sec-kpi-hint">
+              {r.detached_clusters.length} {isTr ? "farklı portal kümesi" : "clusters"}
+            </div>
+          </div>
+
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>{isTr ? "Yetim Dinleyiciler" : "Dangling Listeners"}</span>
+              <span>🎧</span>
+            </div>
+            <div
+              className={`sec-kpi-val ${r.dangling_listeners_count > 0 ? "is-danger" : "is-ok"}`}
+            >
+              {r.dangling_listeners_count > 0
+                ? `${r.dangling_listeners_count} ${isTr ? "Temizlenmemiş" : "Uncleaned"}`
+                : isTr
+                ? "0 (Dengeli)"
+                : "0 (Clean)"}
+            </div>
+            <div className="sec-kpi-hint">
+              {isTr ? "window/document dinleyicileri" : "Global event bindings"}
+            </div>
+          </div>
+
+          <div className="sec-kpi-card">
+            <div className="sec-kpi-head">
+              <span>{isTr ? "Açık Zamanlayıcılar" : "Active Timers"}</span>
+              <span>⏲️</span>
+            </div>
+            <div className={`sec-kpi-val ${r.uncleaned_timers_count > 0 ? "is-warn" : "is-ok"}`}>
+              {r.uncleaned_timers_count > 0
+                ? `${r.uncleaned_timers_count} setInterval`
+                : isTr
+                ? "Tümü Temiz"
+                : "All Cleared"}
+            </div>
+            <div className="sec-kpi-hint">
+              {isTr ? "Periyodik polling döngüleri" : "Polling loop cycles"}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── 2. Alt Sekmeler ── */}
+      <div className="sec-tabs">
+        <button
+          type="button"
+          onClick={() => setActiveTab("LEAKS")}
+          className={`sec-tab-btn ${activeTab === "LEAKS" ? "is-active" : ""}`}
+        >
+          <span>⚠️ {isTr ? "Tespit Edilen Sızıntılar" : "Detected Leaks"}</span>
+          <span className="sec-tab-count">{r.leaks.length}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("DETACHED_DOM")}
+          className={`sec-tab-btn ${activeTab === "DETACHED_DOM" ? "is-active" : ""}`}
+        >
+          <span>🌲 {isTr ? "Kopuk DOM Ağaçları" : "Detached DOM"}</span>
+          <span className="sec-tab-count">{r.detached_clusters.length}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("LISTENERS")}
+          className={`sec-tab-btn ${activeTab === "LISTENERS" ? "is-active" : ""}`}
+        >
+          <span>🎧 {isTr ? "Yetim Dinleyiciler" : "Listeners"}</span>
+          <span className="sec-tab-count">{r.dangling_listeners.length}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("REMEDIATION_GUIDE")}
+          className={`sec-tab-btn ${activeTab === "REMEDIATION_GUIDE" ? "is-active" : ""}`}
+        >
+          <span>🛠️ {isTr ? "React/Next.js Çözüm Rehberi" : "Remediation Recipes"}</span>
+        </button>
+      </div>
+
+      {/* ── TAB 1: TESPİT EDİLEN SIZINTILAR ── */}
+      {activeTab === "LEAKS" && (
+        <div className="sec-stack">
+          {r.leaks.length === 0 ? (
+            <div className="sec-empty">
+              <span className="sec-empty-icon">✨</span>
+              <h4>{isTr ? "Hiçbir Bellek Sızıntısı Tespit Edilmedi" : "No Memory Leaks Detected"}</h4>
+              <p>
+                {isTr
+                  ? "Tüm event listener'lar, zamanlayıcılar ve DOM referansları temiz şekilde yönetiliyor."
+                  : "All event listeners, timers, and DOM references are cleaned up cleanly."}
+              </p>
+            </div>
+          ) : (
+            r.leaks.map((leak, idx) => (
+              <div
+                key={idx}
+                className={`sec-card ${
+                  leak.severity === "CRITICAL" || leak.severity === "HIGH"
+                    ? "sec-card--danger"
+                    : "sec-card--warn"
+                }`}
+              >
+                <div className="sec-card-header">
+                  <div className="sec-card-title-wrap">
+                    <span
+                      className={`sec-badge ${
+                        leak.severity === "CRITICAL"
+                          ? "sec-badge--danger"
+                          : leak.severity === "HIGH"
+                          ? "sec-badge--warn"
+                          : "sec-badge--info"
+                      }`}
+                    >
+                      {leak.severity}
+                    </span>
+                    <h4 className="sec-card-title">{leak.title}</h4>
+                  </div>
+                  {leak.component_or_symbol && (
+                    <span className="sec-mono-chip">{leak.component_or_symbol}</span>
+                  )}
+                </div>
+
+                <p className="sec-card-desc">{leak.impact_explanation}</p>
+
+                <div className="sec-kv-box">
+                  <div className="sec-kv-label">{isTr ? "Metrik Kanıtı" : "Metric Evidence"}</div>
+                  <div className="sec-kv-val is-info">{leak.metric_snippet}</div>
+                </div>
+
+                {leak.remediation && (
+                  <div className="sec-callout sec-callout--fix">
+                    <strong>💡 {isTr ? "Çözüm Önerisi:" : "Remediation:"}</strong>{" "}
+                    {leak.remediation}
+                  </div>
+                )}
+
+                {leak.code_fix_template && (
+                  <div className="sec-code-card">
+                    <div className="sec-code-head">
+                      <div className="sec-kv-label" style={{ margin: 0 }}>
+                        {isTr ? "Önerilen Düzeltme Kodu" : "Recommended Code Fix"}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(leak.code_fix_template!, `leak-${idx}`)}
+                        className={`sec-copy-btn ${copiedId === `leak-${idx}` ? "is-copied" : ""}`}
+                      >
+                        {copiedId === `leak-${idx}`
+                          ? isTr
+                            ? "Kopyalandı!"
+                            : "Copied!"
+                          : isTr
+                          ? "Kopyala"
+                          : "Copy"}
+                      </button>
+                    </div>
+                    <pre className="sec-pre">{leak.code_fix_template}</pre>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* ── TAB 2: KOPUK DOM AĞAÇLARI ── */}
+      {activeTab === "DETACHED_DOM" && (
+        <div className="sec-stack">
+          <div className="sec-callout sec-callout--info">
+            {isTr
+              ? "Kopuk DOM düğümleri, ekrandan silindiği halde JS referansları nedeniyle Garbage Collector tarafından temizlenemeyen hayalet öğelerdir."
+              : "Detached DOM nodes remain in memory when JS closures or global listeners retain references to removed elements."}
+          </div>
+
+          {r.detached_clusters.length === 0 ? (
+            <div className="sec-empty">
+              <span className="sec-empty-icon">🌲</span>
+              <h4>{isTr ? "Kopuk DOM Kümesi Bulunmadı" : "No Detached DOM Clusters"}</h4>
+            </div>
+          ) : (
+            <div className="sec-grid-2">
+              {r.detached_clusters.map((cluster, idx) => (
+                <div key={idx} className="sec-card">
+                  <div className="sec-card-header">
+                    <span className="sec-mono-chip">&lt;{cluster.tag_name}&gt;</span>
+                    <span className="sec-badge sec-badge--warn">
+                      ~{cluster.count} {isTr ? "Düğüm" : "Nodes"}
+                    </span>
+                  </div>
+                  <p className="sec-card-desc">{cluster.description}</p>
+                  <div className="sec-kv-grid">
+                    <div className="sec-kv-box">
+                      <div className="sec-kv-label">{isTr ? "Bileşen" : "Component"}</div>
+                      <div className="sec-kv-val">{cluster.suspected_component || "Generic"}</div>
+                    </div>
+                    <div className="sec-kv-box">
+                      <div className="sec-kv-label">{isTr ? "Tutulan Bellek" : "Retained"}</div>
+                      <div className="sec-kv-val is-info">
+                        ~{(cluster.retained_size_bytes_est / 1024).toFixed(1)} KB
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── TAB 3: YETİM DİNLEYİCİLER ── */}
+      {activeTab === "LISTENERS" && (
+        <div className="sec-stack">
+          <div className="sec-callout sec-callout--info">
+            {isTr
+              ? "useEffect içinde eklenen window.addEventListener dinleyicileri return ile kaldırılmazsa her sayfa geçişinde bellekte birikir."
+              : "Failing to return removeEventListener in React useEffect causes listener accumulation across navigations."}
+          </div>
+
+          {r.dangling_listeners.length === 0 ? (
+            <div className="sec-empty">
+              <span className="sec-empty-icon">🎧</span>
+              <h4>{isTr ? "Yetim Dinleyici Tespit Edilmedi" : "No Dangling Listeners"}</h4>
+            </div>
+          ) : (
+            r.dangling_listeners.map((item, idx) => (
+              <div key={idx} className="sec-card sec-card--warn">
+                <div className="sec-card-header">
+                  <div className="sec-card-title-wrap">
+                    <span className="sec-badge sec-badge--danger">
+                      {item.target_object}.{item.event_type}
+                    </span>
+                    <span className="sec-card-desc">
+                      ({item.detected_count} {isTr ? "Temizlenmemiş Dinleyici" : "Uncleaned"})
+                    </span>
+                  </div>
+                  <span className="sec-mono-chip">{item.suspected_pattern}</span>
+                </div>
+
+                <div className="sec-code-card">
+                  <div className="sec-code-head">
+                    <div className="sec-kv-label" style={{ margin: 0 }}>
+                      {isTr ? "Temizleme Kodu" : "Cleanup Fix"}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(item.remediation_code, `listener-${idx}`)}
+                      className={`sec-copy-btn ${
+                        copiedId === `listener-${idx}` ? "is-copied" : ""
+                      }`}
+                    >
+                      {copiedId === `listener-${idx}`
+                        ? isTr
+                          ? "Kopyalandı!"
+                          : "Copied!"
+                        : isTr
+                        ? "Kopyala"
+                        : "Copy"}
+                    </button>
+                  </div>
+                  <pre className="sec-pre">{item.remediation_code}</pre>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* ── TAB 4: REACT / NEXT.JS ÇÖZÜM REHBERİ ── */}
+      {activeTab === "REMEDIATION_GUIDE" && (
+        <div className="sec-stack">
+          <div className="sec-card">
+            <h4 className="sec-card-title">
+              🛡️ {isTr ? "Kurumsal Bellek İyileştirme İlkeleri" : "Enterprise Memory Best Practices"}
+            </h4>
+            <div className="sec-checklist">
+              {r.remediation_recipes.map((recipe, idx) => (
+                <div key={idx} className="sec-check-item">
+                  <span className="sec-check-icon is-ok">✓</span>
+                  <span>{recipe}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="sec-code-card">
+            <div className="sec-code-head">
+              <h4>
+                <span>⚡</span>
+                <span>
+                  {isTr ? "Güvenli Özel Hook: useEventListener" : "Safe Hook: useEventListener"}
+                </span>
+              </h4>
+              <button
+                type="button"
+                onClick={() => handleCopy(USE_EVENT_LISTENER_SNIPPET, "hook-listener")}
+                className={`sec-copy-btn ${copiedId === "hook-listener" ? "is-copied" : ""}`}
+              >
+                {copiedId === "hook-listener"
+                  ? isTr
+                    ? "Kopyalandı!"
+                    : "Copied!"
+                  : isTr
+                  ? "Kopyala"
+                  : "Copy"}
+              </button>
+            </div>
+            <pre className="sec-pre">{USE_EVENT_LISTENER_SNIPPET}</pre>
+          </div>
+
+          <div className="sec-code-card">
+            <div className="sec-code-head">
+              <h4>
+                <span>🧹</span>
+                <span>
+                  {isTr
+                    ? "WeakMap ile Güvenli DOM Önbellekleme"
+                    : "Safe DOM Caching with WeakMap"}
+                </span>
+              </h4>
+              <button
+                type="button"
+                onClick={() => handleCopy(WEAKMAP_SNIPPET, "weakmap")}
+                className={`sec-copy-btn ${copiedId === "weakmap" ? "is-copied" : ""}`}
+              >
+                {copiedId === "weakmap"
+                  ? isTr
+                    ? "Kopyalandı!"
+                    : "Copied!"
+                  : isTr
+                  ? "Kopyala"
+                  : "Copy"}
+              </button>
+            </div>
+            <pre className="sec-pre">{WEAKMAP_SNIPPET}</pre>
           </div>
         </div>
       )}
     </div>
   );
 }
-

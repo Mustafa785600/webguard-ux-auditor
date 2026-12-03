@@ -1,12 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import type {
-  APIContractDriftReport,
-  SchemaDriftItem,
-  APIEndpointContract,
-  SchemaDriftType,
-} from "@/types/scan";
+import type { APIContractDriftReport, SchemaDriftType } from "@/types/scan";
 import type { Language } from "@/lib/i18n";
 
 interface APIContractDriftViewProps {
@@ -16,70 +11,112 @@ interface APIContractDriftViewProps {
 
 const DRIFT_BADGES: Record<
   SchemaDriftType,
-  { labelTr: string; labelEn: string; icon: string; badge: string }
+  { labelTr: string; labelEn: string; icon: string; badgeClass: string }
 > = {
   TYPE_MISMATCH: {
     labelTr: "Tip Uyuşmazlığı",
     labelEn: "Type Mismatch",
     icon: "🔀",
-    badge: "bg-rose-500/10 text-rose-400 border-rose-500/30",
+    badgeClass: "sec-badge--danger",
   },
   MISSING_REQUIRED_FIELD: {
     labelTr: "Zorunlu Alan Eksik",
     labelEn: "Missing Required Field",
     icon: "⚠️",
-    badge: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+    badgeClass: "sec-badge--warn",
   },
   UNDOCUMENTED_SHADOW_API: {
-    labelTr: "Belgelenmemiş Gölge API",
+    labelTr: "Gölge API",
     labelEn: "Shadow API",
     icon: "👻",
-    badge: "bg-purple-500/15 text-purple-300 border-purple-500/40 animate-pulse",
+    badgeClass: "sec-badge--purple",
   },
   STATUS_CODE_UNSPECIFIED: {
     labelTr: "Tanımsız Durum Kodu",
-    labelEn: "Unspecified Status Code",
+    labelEn: "Unspecified Status",
     icon: "❓",
-    badge: "bg-sky-500/10 text-sky-400 border-sky-500/30",
+    badgeClass: "sec-badge--info",
   },
   DEPRECATED_ENDPOINT_ACTIVE: {
-    labelTr: "Kullanım Dışı API Aktif",
-    labelEn: "Deprecated Endpoint Active",
+    labelTr: "Kullanım Dışı API",
+    labelEn: "Deprecated Active",
     icon: "⏳",
-    badge: "bg-yellow-500/10 text-yellow-400 border-yellow-500/30",
+    badgeClass: "sec-badge--warn",
   },
   UNEXPECTED_FIELD: {
     labelTr: "Beklenmeyen Alan",
     labelEn: "Unexpected Field",
     icon: "📦",
-    badge: "bg-slate-500/10 text-slate-300 border-slate-500/30",
+    badgeClass: "sec-badge--neutral",
   },
 };
 
-const METHOD_COLORS: Record<string, string> = {
-  GET: "bg-sky-500/10 text-sky-400 border-sky-500/30",
-  POST: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-  PUT: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-  DELETE: "bg-rose-500/10 text-rose-400 border-rose-500/30",
-  PATCH: "bg-purple-500/10 text-purple-400 border-purple-500/30",
+const METHOD_BADGE: Record<string, string> = {
+  GET: "sec-badge--info",
+  POST: "sec-badge--ok",
+  PUT: "sec-badge--warn",
+  DELETE: "sec-badge--danger",
+  PATCH: "sec-badge--purple",
 };
+
+const PYDANTIC_SNIPPET = `from pydantic import BaseModel, ConfigDict
+from fastapi import FastAPI
+
+app = FastAPI(title="FinTech API", version="2.4.0")
+
+class AccountResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # Ekstra tanımsız alanları engeller
+    account_id: int
+    balance: float
+    currency: str
+    is_active: bool = True
+
+@app.get("/api/accounts", response_model=AccountResponse)
+async def get_account():
+    return {"account_id": 1001, "balance": 1500.50, "currency": "TRY"}`;
+
+const SCHEMATHESIS_SNIPPET = `# GitHub Actions CI Adımı
+- name: Run Schemathesis API Contract Test
+  run: |
+    pip install schemathesis
+    st run http://localhost:8000/openapi.json \\
+      --checks all \\
+      --validate-schema=true \\
+      --hypothesis-max-examples=50`;
 
 export default function APIContractDriftView({
   report,
   lang = "tr",
 }: APIContractDriftViewProps) {
+  const isTr = lang === "tr";
   const [activeSubTab, setActiveSubTab] = useState<"DRIFTS" | "SHADOW" | "CATALOG" | "FIXES">("DRIFTS");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const filteredDrifts = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return (report?.drifts ?? []).filter((d) => {
+      if (!q) return true;
+      return (
+        d.endpoint.toLowerCase().includes(q) ||
+        (d.field_path || "").toLowerCase().includes(q) ||
+        d.drift_type.toLowerCase().includes(q) ||
+        d.description.toLowerCase().includes(q)
+      );
+    });
+  }, [report?.drifts, searchQuery]);
+
+  const shadowEndpoints = useMemo(() => {
+    return (report?.endpoints ?? []).filter((e) => !e.documented_in_spec);
+  }, [report?.endpoints]);
 
   if (!report) {
     return (
-      <div className="p-8 text-center bg-slate-900/40 rounded-2xl border border-slate-800 space-y-3">
-        <span className="text-3xl">📋</span>
-        <h3 className="text-base font-bold text-white">
-          {lang === "tr" ? "API Sözleşme Verisi Bulunamadı" : "No API Contract Data Available"}
-        </h3>
-        <p className="text-sm text-slate-400 max-w-md mx-auto">
-          {lang === "tr"
+      <div className="sec-empty">
+        <span className="sec-empty-icon">📋</span>
+        <h3>{isTr ? "API Sözleşme Verisi Bulunamadı" : "No API Contract Data Available"}</h3>
+        <p>
+          {isTr
             ? "Bu tarama için API şartname ve şema sapması denetimi henüz yürütülmedi veya API trafiği yakalanamadı."
             : "API contract and schema drift audit has not been executed for this scan yet or no API traffic was captured."}
         </p>
@@ -88,233 +125,201 @@ export default function APIContractDriftView({
   }
 
   const r = report;
-
-  const filteredDrifts = useMemo(() => {
-    return r.drifts.filter((d) => {
-      const q = searchQuery.toLowerCase();
-      return (
-        d.endpoint.toLowerCase().includes(q) ||
-        (d.field_path || "").toLowerCase().includes(q) ||
-        d.drift_type.toLowerCase().includes(q) ||
-        d.description.toLowerCase().includes(q)
-      );
-    });
-  }, [r.drifts, searchQuery]);
-
-  const shadowEndpoints = useMemo(() => {
-    return r.endpoints.filter((e) => !e.documented_in_spec);
-  }, [r.endpoints]);
-
-  const scoreColor =
+  const scoreTone =
     r.contract_compatibility_score >= 85
-      ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+      ? "is-ok"
       : r.contract_compatibility_score >= 65
-      ? "text-amber-400 border-amber-500/30 bg-amber-500/10"
-      : "text-rose-400 border-rose-500/30 bg-rose-500/10";
+      ? "is-warn"
+      : "is-danger";
+
+  function handleCopy(text: string, key: string) {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 2000);
+  }
 
   return (
-    <div className="space-y-6">
-      {/* ── 1. Başlık ve Kurumsal Skor Kartı ───────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-cyan-950/20 to-slate-900 border border-cyan-500/20 p-6 shadow-2xl">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">📋</span>
-              <h2 className="text-xl font-bold text-white tracking-wide">
-                {lang === "tr"
-                  ? "API Sözleşme ve Şema Sapması Denetimi"
-                  : "API Contract & Schema Drift Auditor"}
+    <div className="sec-dash">
+      {/* ── 1. Başlık ve Skor Kartı ── */}
+      <div className="sec-hero sec-hero--sky">
+        <div className="sec-hero-top">
+          <div className="sec-hero-main">
+            <div className="sec-title-row">
+              <span className="sec-title-icon">📋</span>
+              <h2 className="sec-title">
+                {isTr ? "API Sözleşme ve Şema Sapması" : "API Contract & Schema Drift"}
               </h2>
-              <span
-                className={`px-3 py-0.5 rounded-full text-xs font-bold border ${
-                  r.spec_detected
-                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                    : "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                }`}
-              >
+              <span className={`sec-badge ${r.spec_detected ? "sec-badge--ok" : "sec-badge--warn"}`}>
                 {r.spec_detected
-                  ? `OpenAPI: ${r.spec_title || "Aktif"} (v${r.spec_version || "1.0"})`
-                  : "Açık OpenAPI Şartnamesi Bulunamadı"}
+                  ? `OpenAPI: ${r.spec_title || (isTr ? "Aktif" : "Active")} (v${r.spec_version || "1.0"})`
+                  : isTr
+                  ? "Açık OpenAPI Şartnamesi Yok"
+                  : "No Public OpenAPI Spec"}
               </span>
             </div>
 
-            <p className="mt-2 text-sm text-slate-300 max-w-3xl leading-relaxed">
-              {lang === "tr"
-                ? "Resmi OpenAPI / Swagger şartnamesi ile istemcinin çalışma zamanında (runtime network traces) aldığı API yanıtları karşılaştırılır. Tip uyuşmazlığı, zorunlu alan eksikliği ve belgelenmemiş gölge API'ler (OWASP API8/API9) tespit edilir."
-                : "Compares OpenAPI/Swagger specs against live runtime network traces to catch schema drift, data type mutations, missing required fields, and shadow APIs."}
+            <p className="sec-desc">
+              {isTr
+                ? "Resmi OpenAPI / Swagger şartnamesi ile canlı ağ trafiğindeki API yanıtları karşılaştırılarak tip uyuşmazlığı, eksik alanlar ve Gölge API'ler (OWASP API8/9) tespit edilir."
+                : "Compares OpenAPI/Swagger specs against live network traces to catch schema drift and undocumented Shadow APIs."}
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+            <div className="sec-chip-row">
               {r.spec_url && (
-                <div className="flex items-center gap-1.5 bg-slate-950/80 px-2.5 py-1 rounded-md border border-slate-800">
-                  <span className="text-slate-400 font-medium">Şartname URL:</span>
-                  <span className="font-mono text-cyan-300 font-bold">{r.spec_url}</span>
-                </div>
+                <>
+                  <span className="sec-chip-label">{isTr ? "Şartname URL:" : "Spec URL:"}</span>
+                  <span className="sec-mono-chip">{r.spec_url}</span>
+                </>
               )}
-              <div className="flex items-center gap-1.5 bg-slate-950/80 px-2.5 py-1 rounded-md border border-slate-800">
-                <span className="text-slate-400 font-medium">Değerlendirilen Uç Noktalar:</span>
-                <span className="font-semibold text-white">{r.total_endpoints_evaluated} Rota</span>
-              </div>
+              <span className="sec-chip-label">{isTr ? "Rota Sayısı:" : "Endpoints:"}</span>
+              <span className="sec-mono-chip">
+                {r.total_endpoints_evaluated} {isTr ? "Rota" : "Routes"}
+              </span>
             </div>
           </div>
 
-          {/* Skor Kartı & Temel KPI */}
-          <div className="flex items-center gap-4 bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
-            <div className="text-center px-4 border-r border-slate-800">
-              <div className={`text-3xl font-black ${scoreColor.split(" ")[0]}`}>
-                {r.contract_compatibility_score}/100
+          <div className="sec-score-panel">
+            <div className="sec-score-box">
+              <div className={`sec-score-val ${scoreTone}`}>
+                {r.contract_compatibility_score}
+                <span className="sec-score-denom">/100</span>
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mt-0.5">
-                {lang === "tr" ? "Sözleşme Uyumu" : "Contract Score"}
-              </div>
+              <div className="sec-score-sub">{isTr ? "Sözleşme Uyumu" : "Contract Score"}</div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-              <div className="bg-emerald-950/30 border border-emerald-500/20 px-2.5 py-1.5 rounded-lg text-emerald-400 font-semibold">
-                ✓ {r.documented_endpoints_count} Kayıtlı Rota
+            <div className="sec-mini-stats">
+              <div className="sec-mini-stat sec-mini-stat--ok">
+                <span>✓</span>
+                <span>
+                  {r.documented_endpoints_count} {isTr ? "Kayıtlı" : "Documented"}
+                </span>
               </div>
               <div
-                className={`px-2.5 py-1.5 rounded-lg border font-semibold ${
-                  r.shadow_endpoints_count > 0
-                    ? "bg-purple-950/30 border-purple-500/30 text-purple-300"
-                    : "bg-slate-900 border-slate-800 text-slate-400"
+                className={`sec-mini-stat ${
+                  r.shadow_endpoints_count > 0 ? "sec-mini-stat--warn" : ""
                 }`}
               >
-                👻 {r.shadow_endpoints_count} Gölge API
+                <span>👻</span>
+                <span>
+                  {r.shadow_endpoints_count} {isTr ? "Gölge API" : "Shadow API"}
+                </span>
               </div>
               <div
-                className={`px-2.5 py-1.5 rounded-lg border font-semibold ${
-                  r.total_drifts_detected > 0
-                    ? "bg-rose-950/30 border-rose-500/20 text-rose-400"
-                    : "bg-emerald-950/30 border-emerald-500/20 text-emerald-400"
+                className={`sec-mini-stat ${
+                  r.total_drifts_detected > 0 ? "sec-mini-stat--danger" : "sec-mini-stat--ok"
                 }`}
               >
-                ⚡ {r.total_drifts_detected} Sapma (Drift)
+                <span>⚡</span>
+                <span>
+                  {r.total_drifts_detected} {isTr ? "Sapma" : "Drifts"}
+                </span>
               </div>
-              <div className="bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg text-slate-300">
-                OWASP API8/9
+              <div className="sec-mini-stat sec-mini-stat--info">
+                <span>⚖️</span>
+                <span>OWASP API8/9</span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* ── 2. Sekmeler ve Arama Çubuğu ───────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between border-b border-slate-800 pb-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+      {/* ── 2. Alt Sekmeler & Arama ── */}
+      <div className="sec-toolbar">
+        <div className="sec-filter-row">
           <button
             type="button"
             onClick={() => setActiveSubTab("DRIFTS")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-              activeSubTab === "DRIFTS"
-                ? "bg-cyan-600 text-white shadow-lg shadow-cyan-950/50"
-                : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-            }`}
+            className={`sec-tab-btn ${activeSubTab === "DRIFTS" ? "is-active" : ""}`}
           >
-            ⚡ Şema Sapmaları ({r.drifts.length})
+            <span>⚡ {isTr ? "Şema Sapmaları" : "Schema Drifts"}</span>
+            <span className="sec-tab-count">{r.drifts.length}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSubTab("SHADOW")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-              activeSubTab === "SHADOW"
-                ? "bg-purple-600 text-white shadow-lg shadow-purple-950/50"
-                : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-            }`}
+            className={`sec-tab-btn ${activeSubTab === "SHADOW" ? "is-active" : ""}`}
           >
-            👻 Gölge API Radarı ({shadowEndpoints.length})
+            <span>👻 {isTr ? "Gölge API" : "Shadow APIs"}</span>
+            <span className="sec-tab-count">{shadowEndpoints.length}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSubTab("CATALOG")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-              activeSubTab === "CATALOG"
-                ? "bg-sky-600 text-white shadow-lg shadow-sky-950/50"
-                : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-            }`}
+            className={`sec-tab-btn ${activeSubTab === "CATALOG" ? "is-active" : ""}`}
           >
-            📑 Uç Nokta Kataloğu ({r.endpoints.length})
+            <span>📑 {isTr ? "Uç Nokta Kataloğu" : "Endpoint Catalog"}</span>
+            <span className="sec-tab-count">{r.endpoints.length}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSubTab("FIXES")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-              activeSubTab === "FIXES"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-            }`}
+            className={`sec-tab-btn ${activeSubTab === "FIXES" ? "is-active" : ""}`}
           >
-            🛠️ Düzeltme Kodları
+            <span>🛠️ {isTr ? "Düzeltme Kodları" : "Remediation"}</span>
           </button>
         </div>
 
         {activeSubTab === "DRIFTS" && (
-          <div className="w-full sm:w-64">
+          <div className="sec-search-wrap">
+            <span className="sec-search-icon">🔍</span>
             <input
               type="text"
-              placeholder="Rota veya alan ara..."
+              placeholder={isTr ? "Rota veya alan ara..." : "Search route or field..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+              className="sec-search-input"
             />
           </div>
         )}
       </div>
 
-      {/* ── 3. TAB 1: Şema Sapmaları Listesi (Schema Drifts) ──────────────── */}
+      {/* ── TAB 1: ŞEMA SAPMALARI ── */}
       {activeSubTab === "DRIFTS" && (
-        <div className="space-y-3">
+        <div className="sec-stack">
           {filteredDrifts.length === 0 ? (
-            <div className="p-8 text-center bg-slate-900/40 rounded-2xl border border-slate-800 space-y-2">
-              <span className="text-3xl">🎉</span>
-              <h4 className="text-sm font-bold text-emerald-400">
-                {lang === "tr"
-                  ? "Hiçbir Şema Sapması Bulunmadı!"
-                  : "Zero Schema Drifts Detected!"}
-              </h4>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
-                Tüm çalışma zamanı API yanıtları OpenAPI şartnamesinde tanımlanan veri tipleri ve zorunlu alanlarla %100 uyumludur.
+            <div className="sec-empty">
+              <span className="sec-empty-icon">🎉</span>
+              <h4>{isTr ? "Hiçbir Şema Sapması Bulunmadı!" : "Zero Schema Drifts Detected!"}</h4>
+              <p>
+                {isTr
+                  ? "Tüm çalışma zamanı API yanıtları OpenAPI şartnamesiyle %100 uyumludur."
+                  : "All runtime API responses match the OpenAPI specification 100%."}
               </p>
             </div>
           ) : (
             filteredDrifts.map((drift, idx) => {
               const badgeCfg = DRIFT_BADGES[drift.drift_type] || DRIFT_BADGES.TYPE_MISMATCH;
-              const methodClass = METHOD_COLORS[drift.method] || "bg-slate-800 text-slate-300";
+              const methodBadge = METHOD_BADGE[drift.method] || "sec-badge--neutral";
 
               return (
                 <div
                   key={idx}
-                  className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4.5 space-y-3 hover:border-slate-700 transition"
+                  className={`sec-card ${drift.severity === "HIGH" ? "sec-card--danger" : "sec-card--warn"}`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold border ${methodClass}`}>
-                        {drift.method}
-                      </span>
-                      <span className="font-mono text-sm font-bold text-white">
+                  <div className="sec-card-header">
+                    <div className="sec-card-title-wrap">
+                      <span className={`sec-badge ${methodBadge}`}>{drift.method}</span>
+                      <h4 className="sec-card-title" style={{ fontFamily: "'JetBrains Mono', monospace" }}>
                         {drift.endpoint}
-                      </span>
+                      </h4>
                       {drift.field_path && (
-                        <span className="text-xs font-mono text-cyan-300 bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-500/20">
-                          alan: <strong>{drift.field_path}</strong>
+                        <span className="sec-mono-chip">
+                          {isTr ? "alan:" : "field:"} {drift.field_path}
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border flex items-center gap-1 ${badgeCfg.badge}`}>
+                    <div className="sec-filter-row">
+                      <span className={`sec-badge ${badgeCfg.badgeClass}`}>
                         <span>{badgeCfg.icon}</span>
-                        <span>{lang === "tr" ? badgeCfg.labelTr : badgeCfg.labelEn}</span>
+                        <span>{isTr ? badgeCfg.labelTr : badgeCfg.labelEn}</span>
                       </span>
-
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          drift.severity === "HIGH"
-                            ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
-                            : "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                        className={`sec-badge ${
+                          drift.severity === "HIGH" ? "sec-badge--danger" : "sec-badge--warn"
                         }`}
                       >
                         {drift.severity}
@@ -322,33 +327,26 @@ export default function APIContractDriftView({
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    {drift.description}
-                  </p>
+                  <p className="sec-card-desc">{drift.description}</p>
 
-                  {/* Beklenen vs Gerçek Zamanlı Fark Karşılaştırması */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono">
-                    <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
-                      <div className="text-[10px] uppercase font-sans font-bold text-slate-400">
-                        📄 Beklenen Şartname Sözleşmesi:
+                  <div className="sec-kv-grid">
+                    <div className="sec-kv-box">
+                      <div className="sec-kv-label">
+                        📄 {isTr ? "Beklenen Şartname" : "Expected Contract"}
                       </div>
-                      <div className="text-emerald-400 mt-1 font-semibold">
-                        {drift.expected_contract}
-                      </div>
+                      <div className="sec-kv-val is-ok">{drift.expected_contract}</div>
                     </div>
 
-                    <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
-                      <div className="text-[10px] uppercase font-sans font-bold text-slate-400">
-                        ⚡ Çalışma Zamanı Gerçekleşen Yanıt:
+                    <div className="sec-kv-box">
+                      <div className="sec-kv-label">
+                        ⚡ {isTr ? "Gerçekleşen Yanıt" : "Actual Runtime"}
                       </div>
-                      <div className="text-rose-400 mt-1 font-semibold">
-                        {drift.actual_runtime}
-                      </div>
+                      <div className="sec-kv-val is-danger">{drift.actual_runtime}</div>
                     </div>
                   </div>
 
-                  <div className="p-2.5 bg-cyan-950/20 border border-cyan-500/20 rounded-lg text-xs text-cyan-200 leading-relaxed">
-                    <strong className="text-cyan-300">💡 Çözüm:</strong> {drift.recommended_fix}
+                  <div className="sec-callout sec-callout--info">
+                    <strong>💡 {isTr ? "Çözüm:" : "Fix:"}</strong> {drift.recommended_fix}
                   </div>
                 </div>
               );
@@ -357,61 +355,57 @@ export default function APIContractDriftView({
         </div>
       )}
 
-      {/* ── 4. TAB 2: Gölge API Radarı (Shadow APIs) ─────────────────────── */}
+      {/* ── TAB 2: GÖLGE API RADARI ── */}
       {activeSubTab === "SHADOW" && (
-        <div className="space-y-4">
-          <div className="p-4 bg-purple-950/20 border border-purple-500/30 rounded-2xl flex items-start gap-3 text-xs text-purple-200">
-            <span className="text-2xl">👻</span>
-            <div>
-              <strong className="text-purple-300 text-sm block">
-                OWASP API9:2023 - Improper Inventory Management (Gölge API Koruması)
-              </strong>
-              Gölge API'ler (Shadow APIs), istemci kodunun aktif olarak çağırdığı ancak resmi OpenAPI / Swagger
-              dokümantasyonunda yer almayan uç noktalardır. Kurumsal envanter takibinden kaçtıkları için güvenlik yamaları
-              ve yetkilendirme kontrolleri gözden kaçabilir.
-            </div>
+        <div className="sec-stack">
+          <div className="sec-callout sec-callout--info">
+            <strong>👻 OWASP API9:2023 — Gölge API Koruması:</strong>{" "}
+            {isTr
+              ? "Gölge API'ler, istemcinin çağırdığı ancak resmi OpenAPI dokümantasyonunda yer almayan uç noktalardır."
+              : "Shadow APIs are client-invoked endpoints missing from official OpenAPI documentation."}
           </div>
 
           {shadowEndpoints.length === 0 ? (
-            <div className="p-8 text-center bg-slate-900/40 rounded-2xl border border-slate-800">
-              <span className="text-3xl">🛡️</span>
-              <h4 className="text-sm font-bold text-emerald-400 mt-2">
-                Gölge API Tespit Edilmedi
-              </h4>
-              <p className="text-xs text-slate-400 mt-1">
-                İstemcinin yaptığı tüm API çağrıları şartnamede eksiksiz belgelenmiştir.
+            <div className="sec-empty">
+              <span className="sec-empty-icon">🛡️</span>
+              <h4>{isTr ? "Gölge API Tespit Edilmedi" : "No Shadow APIs Detected"}</h4>
+              <p>
+                {isTr
+                  ? "İstemcinin yaptığı tüm API çağrıları şartnamede eksiksiz belgelenmiştir."
+                  : "All client API calls are properly documented in the specification."}
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="sec-grid-2">
               {shadowEndpoints.map((ep, idx) => {
-                const methodClass = METHOD_COLORS[ep.method] || "bg-slate-800 text-slate-300";
+                const methodBadge = METHOD_BADGE[ep.method] || "sec-badge--neutral";
                 return (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-xl bg-slate-900/60 border border-purple-500/30 space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold border ${methodClass}`}>
-                          {ep.method}
-                        </span>
-                        <span className="font-mono text-sm font-bold text-white">
+                  <div key={idx} className="sec-card sec-card--warn">
+                    <div className="sec-card-header">
+                      <div className="sec-card-title-wrap">
+                        <span className={`sec-badge ${methodBadge}`}>{ep.method}</span>
+                        <h4 className="sec-card-title" style={{ fontFamily: "'JetBrains Mono', monospace" }}>
                           {ep.path}
-                        </span>
+                        </h4>
                       </div>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/30">
-                        Şartnamede Yok
+                      <span className="sec-badge sec-badge--purple">
+                        {isTr ? "Şartnamede Yok" : "Undocumented"}
                       </span>
                     </div>
 
-                    <p className="text-xs text-slate-300">
-                      Ön yüz bu rotayı çağırmaktadır ancak OpenAPI spesifikasyonunda tanımlanmamıştır.
+                    <p className="sec-card-desc">
+                      {isTr
+                        ? "Ön yüz bu rotayı çağırıyor ancak OpenAPI spesifikasyonunda tanımlanmamış."
+                        : "Frontend calls this route, yet it is absent from the OpenAPI spec."}
                     </p>
 
-                    <div className="flex items-center justify-between text-xs font-mono text-slate-400 pt-1">
-                      <span>HTTP Durumu: {ep.runtime_status_code || "Bilinmiyor"}</span>
-                      <span className="text-amber-400 font-sans font-medium">Envantere Ekleyin</span>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                      <span className="sec-mono-chip">
+                        HTTP: {ep.runtime_status_code || (isTr ? "Bilinmiyor" : "Unknown")}
+                      </span>
+                      <span className="sec-badge sec-badge--warn">
+                        {isTr ? "Envantere Ekleyin" : "Add to Inventory"}
+                      </span>
                     </div>
                   </div>
                 );
@@ -421,137 +415,137 @@ export default function APIContractDriftView({
         </div>
       )}
 
-      {/* ── 5. TAB 3: API Sözleşme Kataloğu (Catalog) ────────────────────── */}
+      {/* ── TAB 3: UÇ NOKTA KATALOĞU ── */}
       {activeSubTab === "CATALOG" && (
-        <div className="bg-slate-900/50 border border-slate-800 rounded-2xl overflow-hidden">
-          <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <span>📑</span> Kayıtlı API Uç Noktaları ({r.endpoints.length})
+        <div className="sec-table-wrap">
+          <div className="sec-table-header">
+            <h3>
+              📑 {isTr ? "Kayıtlı API Uç Noktaları" : "Registered Endpoints"} ({r.endpoints.length})
             </h3>
-            <span className="text-xs text-slate-400 font-mono">
-              OpenAPI 3.0 / 3.1 Şartname Analizi
-            </span>
+            <span className="sec-badge sec-badge--neutral">OpenAPI 3.0 / 3.1</span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950/60 text-slate-400 border-b border-slate-800 uppercase font-semibold">
-                <tr>
-                  <th className="py-2.5 px-4">Metot & Rota</th>
-                  <th className="py-2.5 px-4">Açıklama / Özet</th>
-                  <th className="py-2.5 px-4">Şartname Durumu</th>
-                  <th className="py-2.5 px-4">Çalışma Zamanı Durum</th>
-                  <th className="py-2.5 px-4">Sapma Sayısı</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 font-mono">
-                {r.endpoints.map((ep, idx) => {
-                  const methodClass = METHOD_COLORS[ep.method] || "bg-slate-800 text-slate-300";
-                  return (
-                    <tr key={idx} className="hover:bg-slate-800/30 transition">
-                      <td className="py-2.5 px-4 flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${methodClass}`}>
-                          {ep.method}
+          <table className="sec-table">
+            <thead>
+              <tr>
+                <th>{isTr ? "Metot & Rota" : "Method & Route"}</th>
+                <th>{isTr ? "Açıklama" : "Summary"}</th>
+                <th>{isTr ? "Şartname" : "Spec Status"}</th>
+                <th>{isTr ? "Çalışma Zamanı" : "Runtime"}</th>
+                <th>{isTr ? "Sapma" : "Drifts"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.endpoints.map((ep, idx) => {
+                const methodBadge = METHOD_BADGE[ep.method] || "sec-badge--neutral";
+                return (
+                  <tr key={idx}>
+                    <td>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span className={`sec-badge ${methodBadge}`}>{ep.method}</span>
+                        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700 }}>
+                          {ep.path}
                         </span>
-                        <span className="text-white font-semibold">{ep.path}</span>
-                      </td>
-                      <td className="py-2.5 px-4 font-sans text-slate-300">
-                        {ep.summary || "—"}
-                      </td>
-                      <td className="py-2.5 px-4 font-sans">
-                        {ep.documented_in_spec ? (
-                          <span className="text-emerald-400 font-medium">✓ Belgelenmiş</span>
-                        ) : (
-                          <span className="text-purple-400 font-medium">👻 Gölge API</span>
-                        )}
-                        {ep.is_deprecated && (
-                          <span className="ml-1 text-[10px] text-yellow-400 bg-yellow-500/10 px-1.5 py-0.5 rounded">
-                            Deprecated
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4">
-                        {ep.runtime_status_code ? (
-                          <span className="text-cyan-400 font-bold">
-                            HTTP {ep.runtime_status_code}
-                          </span>
-                        ) : (
-                          <span className="text-slate-500">—</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4">
-                        {ep.drift_count > 0 ? (
-                          <span className="text-rose-400 font-bold bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/30">
-                            {ep.drift_count} Sapma
-                          </span>
-                        ) : (
-                          <span className="text-emerald-400 font-semibold">0 Sapma</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </td>
+                    <td>{ep.summary || "—"}</td>
+                    <td>
+                      {ep.documented_in_spec ? (
+                        <span className="sec-badge sec-badge--ok">
+                          {isTr ? "✓ Belgelenmiş" : "✓ Documented"}
+                        </span>
+                      ) : (
+                        <span className="sec-badge sec-badge--purple">
+                          👻 {isTr ? "Gölge API" : "Shadow API"}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {ep.runtime_status_code ? (
+                        <span className="sec-badge sec-badge--info">HTTP {ep.runtime_status_code}</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td>
+                      {ep.drift_count > 0 ? (
+                        <span className="sec-badge sec-badge--danger">
+                          {ep.drift_count} {isTr ? "Sapma" : "Drifts"}
+                        </span>
+                      ) : (
+                        <span className="sec-badge sec-badge--ok">
+                          0 {isTr ? "Sapma" : "Drifts"}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
-      {/* ── 6. TAB 4: Kurumsal Düzeltme ve Kod Şablonları (Fixes) ─────────── */}
+      {/* ── TAB 4: DÜZELTME KODLARI ── */}
       {activeSubTab === "FIXES" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-5 space-y-3">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <span>🐍</span> FastAPI & Pydantic V2 Kesin Tip Güvencesi
-            </h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Çalışma zamanında beklenmeyen tiplerin veya eksik alanların döndürülmesini engellemek için
-              FastAPI <code>response_model</code> ve <code>extra=&apos;forbid&apos;</code> tanımlayın.
+        <div className="sec-grid-2">
+          <div className="sec-code-card">
+            <div className="sec-code-head">
+              <h4>
+                <span>🐍</span>
+                <span>FastAPI &amp; Pydantic V2 Tip Güvencesi</span>
+              </h4>
+              <button
+                type="button"
+                onClick={() => handleCopy(PYDANTIC_SNIPPET, "pydantic")}
+                className={`sec-copy-btn ${copiedKey === "pydantic" ? "is-copied" : ""}`}
+              >
+                {copiedKey === "pydantic"
+                  ? isTr
+                    ? "Kopyalandı!"
+                    : "Copied!"
+                  : isTr
+                  ? "Kopyala"
+                  : "Copy"}
+              </button>
+            </div>
+            <p className="sec-card-desc">
+              {isTr
+                ? "Beklenmeyen alan sızıntılarını önlemek için FastAPI response_model ve extra='forbid' kullanın."
+                : "Use FastAPI response_model and extra='forbid' to enforce strict schema outputs."}
             </p>
-            <pre className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">
-              <code>{`from pydantic import BaseModel, ConfigDict
-from fastapi import FastAPI
-
-app = FastAPI(title="FinTech API", version="2.4.0")
-
-class AccountResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")  # Ekstra tanımsız alanları engeller
-
-    account_id: int          # Tip uyuşmazlığına izin vermez
-    balance: float           # Zorunlu alan
-    currency: str            # Zorunlu alan
-    is_active: bool = True
-
-@app.get("/api/accounts", response_model=AccountResponse)
-async def get_account():
-    # Pydantic otomatik olarak şemayı ve yanıtı doğrular
-    return {"account_id": 1001, "balance": 1500.50, "currency": "TRY"}`}</code>
-            </pre>
+            <pre className="sec-pre">{PYDANTIC_SNIPPET}</pre>
           </div>
 
-          <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-5 space-y-3">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <span>🛡️</span> CI/CD Şema Doğrulama Hattı (Schemathesis)
-            </h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Git hook veya GitHub Actions içerisinde her pull request&apos;te OpenAPI sözleşmesini test etmek için
-              Schemathesis veya Dredd kullanın.
+          <div className="sec-code-card">
+            <div className="sec-code-head">
+              <h4>
+                <span>🛡️</span>
+                <span>CI/CD Şema Doğrulama (Schemathesis)</span>
+              </h4>
+              <button
+                type="button"
+                onClick={() => handleCopy(SCHEMATHESIS_SNIPPET, "schemathesis")}
+                className={`sec-copy-btn ${copiedKey === "schemathesis" ? "is-copied" : ""}`}
+              >
+                {copiedKey === "schemathesis"
+                  ? isTr
+                    ? "Kopyalandı!"
+                    : "Copied!"
+                  : isTr
+                  ? "Kopyala"
+                  : "Copy"}
+              </button>
+            </div>
+            <p className="sec-card-desc">
+              {isTr
+                ? "Her Pull Request aşamasında canlı API yanıtlarını OpenAPI şemasına karşı otomatik test edin."
+                : "Validate live responses against your OpenAPI schema in CI on every Pull Request."}
             </p>
-            <pre className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">
-              <code>{`# GitHub Actions CI Adımı
-- name: Run Schemathesis API Contract Test
-  run: |
-    pip install schemathesis
-    # Canlı backend'i OpenAPI şemasına göre binlerce sentetik istekle doğrula
-    st run http://localhost:8000/openapi.json \\
-      --checks all \\
-      --validate-schema=true \\
-      --hypothesis-max-examples=50`}</code>
-            </pre>
+            <pre className="sec-pre">{SCHEMATHESIS_SNIPPET}</pre>
           </div>
         </div>
       )}
     </div>
   );
 }
-
