@@ -104,7 +104,7 @@ export default function ScanDashboard() {
 
   // Filtering state
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | Category>("ALL");
-  const [severityFilter, setSeverityFilter] = useState<"ALL" | Severity>("ALL");
+  const [severityFilter, setSeverityFilter] = useState<"ALL" | "CRITICAL_HIGH" | Severity>("ALL");
   const [rcaFilter, setRcaFilter] = useState<"ALL" | RCACategory>("ALL");
 
   // Navigation & Workspace state
@@ -173,6 +173,9 @@ export default function ScanDashboard() {
     setResult(null);
     setError(null);
     setSelectedRouteUrl(null);
+    setCategoryFilter("ALL");
+    setSeverityFilter("ALL");
+    setRcaFilter("ALL");
     setActiveTab("OVERVIEW");
 
     let parsedHeaders: Record<string, string> | undefined = undefined;
@@ -242,18 +245,54 @@ export default function ScanDashboard() {
     if (!result) return [];
     return result.findings.filter((f) => {
       const matchCat = categoryFilter === "ALL" || f.category === categoryFilter;
-      const matchSev = severityFilter === "ALL" || f.severity === severityFilter;
+      const matchSev =
+        severityFilter === "ALL" ||
+        (severityFilter === "CRITICAL_HIGH"
+          ? f.severity === "CRITICAL" || f.severity === "HIGH"
+          : f.severity === severityFilter);
       const matchRca = rcaFilter === "ALL" || f.rca_category === rcaFilter;
       const matchRoute = !selectedRouteUrl || f.page_url === selectedRouteUrl;
       return matchCat && matchSev && matchRca && matchRoute;
     });
   }, [result, categoryFilter, severityFilter, rcaFilter, selectedRouteUrl]);
 
-  // Critical and High findings for cockpit alert
+  // Critical and High findings breakdown for cockpit alert
   const criticalFindings = useMemo(() => {
     if (!result) return [];
     return result.findings.filter((f) => f.severity === "CRITICAL" || f.severity === "HIGH");
   }, [result]);
+
+  const severityCounts = useMemo(() => {
+    const counts: Record<"ALL" | "CRITICAL_HIGH" | Severity, number> = {
+      ALL: 0,
+      CRITICAL_HIGH: 0,
+      CRITICAL: 0,
+      HIGH: 0,
+      MEDIUM: 0,
+      LOW: 0,
+      INFO: 0,
+    };
+    if (!result) return counts;
+    counts.ALL = result.findings.length;
+    for (const f of result.findings) {
+      counts[f.severity] = (counts[f.severity] || 0) + 1;
+      if (f.severity === "CRITICAL" || f.severity === "HIGH") {
+        counts.CRITICAL_HIGH += 1;
+      }
+    }
+    return counts;
+  }, [result]);
+
+  const criticalOnlyCount = severityCounts.CRITICAL;
+  const highOnlyCount = severityCounts.HIGH;
+  const highSecCount = useMemo(
+    () => criticalFindings.filter((f) => f.category === "SECURITY").length,
+    [criticalFindings]
+  );
+  const highUxCount = useMemo(
+    () => criticalFindings.filter((f) => f.category === "UX").length,
+    [criticalFindings]
+  );
 
   // 5 Tematik Hub Tanımı
   const NAVIGATION_HUBS: NavigationHub[] = useMemo(() => {
@@ -1055,12 +1094,22 @@ export default function ScanDashboard() {
                   <span className="cockpit-alert-icon">🚨</span>
                   <div>
                     <div className="cockpit-alert-title">
-                      {criticalFindings.length} {lang === "tr" ? "Kritik & Yüksek Riskli Zafiyet Tespit Edildi!" : "Critical & High Risk Vulnerabilities Detected!"}
+                      {lang === "tr"
+                        ? criticalOnlyCount > 0 && highOnlyCount > 0
+                          ? `${criticalOnlyCount} Kritik, ${highOnlyCount} Yüksek Öncelikli Bulgu Tespit Edildi!`
+                          : criticalOnlyCount > 0
+                            ? `${criticalOnlyCount} Kritik Riskli Bulgu Tespit Edildi!`
+                            : `${highOnlyCount} Yüksek Riskli Bulgu Tespit Edildi! (0 Kritik)`
+                        : criticalOnlyCount > 0 && highOnlyCount > 0
+                          ? `${criticalOnlyCount} Critical, ${highOnlyCount} High Priority Findings Detected!`
+                          : criticalOnlyCount > 0
+                            ? `${criticalOnlyCount} Critical Risk Findings Detected!`
+                            : `${highOnlyCount} High Risk Findings Detected! (0 Critical)`}
                     </div>
                     <div className="cockpit-alert-desc">
                       {lang === "tr"
-                        ? "Öncelikli müdahale gerektiren güvenlik açıkları ve hizmet kesintisi riskleri sistem tarafından işaretlendi."
-                        : "High-priority security flaws and service disruption risks require immediate remediation."}
+                        ? `Öncelikli müdahale gerektiriyor: ${highSecCount} Güvenlik zafiyeti, ${highUxCount} UX / Performans bulgusu.`
+                        : `Requires priority action: ${highSecCount} Security issue(s), ${highUxCount} UX / Performance finding(s).`}
                     </div>
                   </div>
                 </div>
@@ -1068,7 +1117,19 @@ export default function ScanDashboard() {
                 <div className="cockpit-alert-actions">
                   <button
                     type="button"
-                    onClick={() => setActiveTab("FINDINGS")}
+                    onClick={() => {
+                      setCategoryFilter("ALL");
+                      setRcaFilter("ALL");
+                      setSelectedRouteUrl(null);
+                      setSeverityFilter(
+                        criticalOnlyCount > 0 && highOnlyCount > 0
+                          ? "CRITICAL_HIGH"
+                          : criticalOnlyCount > 0
+                            ? "CRITICAL"
+                            : "HIGH"
+                      );
+                      setActiveTab("FINDINGS");
+                    }}
                     className="cockpit-alert-btn"
                   >
                     {lang === "tr" ? "Bulguları İncele →" : "Review Findings →"}
@@ -1401,15 +1462,23 @@ export default function ScanDashboard() {
                         <span style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 600 }}>
                           {lang === "tr" ? "Seviye:" : "Severity:"}
                         </span>
-                        {(["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"] as const).map((sev) => (
-                          <button
-                            key={sev}
-                            className={`cockpit-filter-pill ${severityFilter === sev ? "active" : ""}`}
-                            onClick={() => setSeverityFilter(sev)}
-                          >
-                            {SEVERITY_LABELS[lang][sev]}
-                          </button>
-                        ))}
+                        {(["ALL", "CRITICAL_HIGH", "CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"] as const).map((sev) => {
+                          const label =
+                            sev === "CRITICAL_HIGH"
+                              ? lang === "tr"
+                                ? "Kritik + Yüksek"
+                                : "Critical + High"
+                              : SEVERITY_LABELS[lang][sev];
+                          return (
+                            <button
+                              key={sev}
+                              className={`cockpit-filter-pill ${severityFilter === sev ? "active" : ""}`}
+                              onClick={() => setSeverityFilter(sev)}
+                            >
+                              {label} ({severityCounts[sev]})
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
