@@ -3,7 +3,6 @@
 import { useState, useMemo } from "react";
 import type {
   DASTVerificationReport,
-  DASTVerificationItem,
   DASTVerificationStatus,
   DASTTestCategory,
 } from "@/types/scan";
@@ -16,28 +15,28 @@ interface DASTVerificationViewProps {
 
 const STATUS_CONFIG: Record<
   DASTVerificationStatus,
-  { labelTr: string; labelEn: string; icon: string; badge: string; border: string }
+  { labelTr: string; labelEn: string; icon: string; badgeClass: string; cardClass: string }
 > = {
   CONFIRMED: {
-    labelTr: "Kesin Teyit Edildi (Gerçek Zafiyet)",
+    labelTr: "Kesin Zafiyet",
     labelEn: "Confirmed Vulnerability",
     icon: "🚨",
-    badge: "bg-rose-500/15 text-rose-400 border-rose-500/40 animate-pulse",
-    border: "border-rose-500/30",
+    badgeClass: "sec-badge--danger",
+    cardClass: "sec-card--danger",
   },
   POTENTIAL_RISK: {
-    labelTr: "Potansiyel Risk / Şüpheli",
+    labelTr: "Şüpheli / İnceleme",
     labelEn: "Potential Risk",
     icon: "⚠️",
-    badge: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-    border: "border-amber-500/30",
+    badgeClass: "sec-badge--warn",
+    cardClass: "sec-card--warn",
   },
   SAFE_OR_FALSE_POSITIVE: {
-    labelTr: "Yanlış Pozitif Elendi (Güvenli)",
-    labelEn: "False Positive Filtered (Safe)",
+    labelTr: "Elendi (Güvenli)",
+    labelEn: "Filtered (Safe)",
     icon: "🛡️",
-    badge: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    border: "border-emerald-500/20",
+    badgeClass: "sec-badge--ok",
+    cardClass: "sec-card--ok",
   },
 };
 
@@ -52,25 +51,25 @@ const CATEGORY_CONFIG: Record<
     cwe: "CWE-79",
   },
   SENSITIVE_EXPOSURE: {
-    labelTr: "Hassas Dosya & Yapılandırma İfşası",
+    labelTr: "Hassas Dosya İfşası",
     labelEn: "Sensitive File Exposure",
     icon: "📂",
     cwe: "CWE-200",
   },
   CORS_MISCONFIGURATION: {
-    labelTr: "Güvensiz CORS & Origin Yansıması",
+    labelTr: "Güvensiz CORS Politikası",
     labelEn: "CORS Misconfiguration",
     icon: "🌐",
     cwe: "CWE-942",
   },
   OPEN_REDIRECT: {
-    labelTr: "Açık Yönlendirme (Open Redirect)",
+    labelTr: "Açık Yönlendirme",
     labelEn: "Open Redirect",
     icon: "↗️",
     cwe: "CWE-601",
   },
   SSRF_FILTER_RESILIENCE: {
-    labelTr: "SSRF İç Ağ Filtreleme Direnci",
+    labelTr: "SSRF İç Ağ Direnci",
     labelEn: "SSRF Filter Resilience",
     icon: "🔌",
     cwe: "CWE-918",
@@ -81,19 +80,33 @@ export default function DASTVerificationView({
   report,
   lang = "tr",
 }: DASTVerificationViewProps) {
+  const isTr = lang === "tr";
   const [selectedStatus, setSelectedStatus] = useState<"ALL" | DASTVerificationStatus>("ALL");
-  const [selectedCategory, setSelectedCategory] = useState<"ALL" | DASTTestCategory>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
+
+  const filteredItems = useMemo(() => {
+    const items = report?.verifications ?? [];
+    const q = searchQuery.toLowerCase().trim();
+    return items.filter((item) => {
+      const matchesStatus = selectedStatus === "ALL" || item.verification_status === selectedStatus;
+      if (!matchesStatus) return false;
+      if (!q) return true;
+      return (
+        item.test_name.toLowerCase().includes(q) ||
+        item.target_endpoint.toLowerCase().includes(q) ||
+        item.canary_payload.toLowerCase().includes(q) ||
+        (item.evidence_response_snippet || "").toLowerCase().includes(q)
+      );
+    });
+  }, [report?.verifications, selectedStatus, searchQuery]);
 
   if (!report) {
     return (
-      <div className="p-8 text-center bg-slate-900/40 rounded-2xl border border-slate-800 space-y-3">
-        <span className="text-3xl">🎯</span>
-        <h3 className="text-base font-bold text-white">
-          {lang === "tr" ? "DAST Doğrulama Verisi Bulunamadı" : "No DAST Verification Data Available"}
-        </h3>
-        <p className="text-sm text-slate-400 max-w-md mx-auto">
-          {lang === "tr"
+      <div className="sec-empty">
+        <span className="sec-empty-icon">🎯</span>
+        <h3>{isTr ? "DAST Doğrulama Verisi Bulunamadı" : "No DAST Verification Data Available"}</h3>
+        <p>
+          {isTr
             ? "Bu tarama için sentetik kanarya ve DAST istismar teyit motoru henüz koşturulmadı veya hedef sunucuya erişilemedi."
             : "DAST exploit verification engine has not been run for this scan yet or target was unreachable."}
         </p>
@@ -102,303 +115,289 @@ export default function DASTVerificationView({
   }
 
   const r = report;
-
-  const filteredItems = useMemo(() => {
-    return r.verifications.filter((item) => {
-      const matchesStatus = selectedStatus === "ALL" || item.verification_status === selectedStatus;
-      const matchesCategory = selectedCategory === "ALL" || item.category === selectedCategory;
-      const q = searchQuery.toLowerCase();
-      const matchesSearch =
-        item.test_name.toLowerCase().includes(q) ||
-        item.target_endpoint.toLowerCase().includes(q) ||
-        item.canary_payload.toLowerCase().includes(q) ||
-        (item.evidence_response_snippet || "").toLowerCase().includes(q);
-      return matchesStatus && matchesCategory && matchesSearch;
-    });
-  }, [r.verifications, selectedStatus, selectedCategory, searchQuery]);
-
-  const scoreColor =
+  const scoreTone =
     r.dast_confidence_score >= 85
-      ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+      ? "is-ok"
       : r.dast_confidence_score >= 60
-      ? "text-amber-400 border-amber-500/30 bg-amber-500/10"
-      : "text-rose-400 border-rose-500/30 bg-rose-500/10";
+      ? "is-warn"
+      : "is-danger";
 
   return (
-    <div className="space-y-6">
-      {/* ── 1. Başlık ve Kurumsal DAST Skor Özeti ───────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-rose-950/20 to-slate-900 border border-rose-500/20 p-6 shadow-2xl">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">🎯</span>
-              <h2 className="text-xl font-bold text-white tracking-wide">
-                {lang === "tr"
-                  ? "Güvenlik Açığı Otomatik Doğrulaması (DAST Exploit Verification)"
-                  : "DAST Exploit Verification & False-Positive Elimination"}
+    <div className="sec-dash">
+      {/* ── 1. Başlık ve Skor Özeti ── */}
+      <div className="sec-hero sec-hero--rose">
+        <div className="sec-hero-top">
+          <div className="sec-hero-main">
+            <div className="sec-title-row">
+              <span className="sec-title-icon">🎯</span>
+              <h2 className="sec-title">
+                {isTr
+                  ? "Güvenlik Açığı Doğrulaması (DAST)"
+                  : "DAST Exploit Verification"}
               </h2>
-              <span className="px-3 py-0.5 rounded-full text-xs font-bold border bg-rose-500/10 text-rose-400 border-rose-500/30">
-                OWASP Top 10 & CWE Verified
-              </span>
+              <span className="sec-std-pill">OWASP Top 10 &amp; CWE Verified</span>
             </div>
 
-            <p className="mt-2 text-sm text-slate-300 max-w-3xl leading-relaxed">
-              {lang === "tr"
-                ? "Bulunan potansiyel zafiyetler (XSS, Hassas Dosya İfşası, CORS, Open Redirect, SSRF) sisteme zarar vermeyen sentetik kanaryalar (benign probes) ile otomatik test edilir. Yanlış pozitifler (False Positives) elenerek yalnızca %100 kanıtlanmış açıklar doğrulanır."
-                : "Automates non-destructive canary verification against identified attack vectors to eliminate false positives and provide 100% verified proof-of-risk."}
+            <p className="sec-desc">
+              {isTr
+                ? "Potansiyel açıklar sisteme zarar vermeyen sentetik kanaryalarla test edilir; yanlış pozitifler elenerek yalnızca gerçek riskler raporlanır."
+                : "Tests potential weaknesses with non-destructive synthetic canaries to filter false positives and surface only verified risks."}
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-400 font-semibold">Doğrulama Standartları:</span>
-              <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300 font-mono">
-                CWE-79
+            <div className="sec-chip-row">
+              <span className="sec-chip-label">
+                {isTr ? "Kapsanan CWE'ler:" : "Verified CWEs:"}
               </span>
-              <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300 font-mono">
-                CWE-200
-              </span>
-              <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300 font-mono">
-                CWE-942
-              </span>
-              <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300 font-mono">
-                CWE-601
-              </span>
-              <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300 font-mono">
-                CWE-918
-              </span>
+              {["CWE-79", "CWE-200", "CWE-942", "CWE-601", "CWE-918"].map((cwe) => (
+                <span key={cwe} className="sec-mono-chip">
+                  {cwe}
+                </span>
+              ))}
             </div>
           </div>
 
-          {/* DAST Skor Kartı & Metrikler */}
-          <div className="flex items-center gap-4 bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
-            <div className="text-center px-4 border-r border-slate-800">
-              <div className={`text-3xl font-black ${scoreColor.split(" ")[0]}`}>
-                {r.dast_confidence_score}/100
+          <div className="sec-score-panel">
+            <div className="sec-score-box">
+              <div className={`sec-score-val ${scoreTone}`}>
+                {r.dast_confidence_score}
+                <span className="sec-score-denom">/100</span>
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mt-0.5">
-                {lang === "tr" ? "Güvenlik Skoru" : "DAST Score"}
+              <div className="sec-score-sub">
+                {isTr ? "DAST Skoru" : "DAST Score"}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+            <div className="sec-mini-stats">
               <div
-                className={`px-2.5 py-1.5 rounded-lg border font-semibold ${
-                  r.confirmed_vulnerabilities_count > 0
-                    ? "bg-rose-950/30 border-rose-500/30 text-rose-400"
-                    : "bg-slate-900 border-slate-800 text-slate-400"
+                className={`sec-mini-stat ${
+                  r.confirmed_vulnerabilities_count > 0 ? "sec-mini-stat--danger" : ""
                 }`}
               >
-                🚨 {r.confirmed_vulnerabilities_count} Doğrulandı
+                <span>🚨</span>
+                <span>
+                  {r.confirmed_vulnerabilities_count} {isTr ? "Doğrulandı" : "Confirmed"}
+                </span>
               </div>
-
               <div
-                className={`px-2.5 py-1.5 rounded-lg border font-semibold ${
-                  r.potential_risks_count > 0
-                    ? "bg-amber-950/30 border-amber-500/30 text-amber-400"
-                    : "bg-slate-900 border-slate-800 text-slate-400"
+                className={`sec-mini-stat ${
+                  r.potential_risks_count > 0 ? "sec-mini-stat--warn" : ""
                 }`}
               >
-                ⚠️ {r.potential_risks_count} Şüpheli
+                <span>⚠️</span>
+                <span>
+                  {r.potential_risks_count} {isTr ? "Şüpheli" : "Suspect"}
+                </span>
               </div>
-
-              <div className="bg-emerald-950/30 border border-emerald-500/20 px-2.5 py-1.5 rounded-lg text-emerald-400 font-semibold">
-                🛡️ {r.false_positives_filtered_count} Elendi (Temiz)
+              <div className="sec-mini-stat sec-mini-stat--ok">
+                <span>🛡️</span>
+                <span>
+                  {r.false_positives_filtered_count} {isTr ? "Temiz" : "Filtered"}
+                </span>
               </div>
-
-              <div className="bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg text-slate-300">
-                🔍 {r.total_tests_executed} Kanarya Testi
+              <div className="sec-mini-stat">
+                <span>🔍</span>
+                <span>
+                  {r.total_tests_executed} {isTr ? "Toplam Test" : "Total Probes"}
+                </span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* ── 2. Filtreler ve Arama Çubuğu ─────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between border-b border-slate-800 pb-3">
-        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
-          {/* Durum Filtreleri */}
+      {/* ── 2. Durum Filtreleri & Arama ── */}
+      <div className="sec-toolbar">
+        <div className="sec-filter-row">
           <button
             type="button"
             onClick={() => setSelectedStatus("ALL")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-              selectedStatus === "ALL"
-                ? "bg-rose-600 text-white shadow-lg shadow-rose-950/50"
-                : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-            }`}
+            className={`sec-filter-btn ${selectedStatus === "ALL" ? "is-active" : ""}`}
           >
-            Tüm Testler ({r.total_tests_executed})
+            {isTr ? `Tüm Testler (${r.total_tests_executed})` : `All Tests (${r.total_tests_executed})`}
           </button>
-
           <button
             type="button"
             onClick={() => setSelectedStatus("CONFIRMED")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-              selectedStatus === "CONFIRMED"
-                ? "bg-rose-600 text-white shadow-lg shadow-rose-950/50"
-                : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
+            className={`sec-filter-btn ${
+              selectedStatus === "CONFIRMED" ? "is-active is-active--rose" : ""
             }`}
           >
-            🚨 Doğrulananlar ({r.confirmed_vulnerabilities_count})
+            🚨 {isTr ? `Doğrulanan (${r.confirmed_vulnerabilities_count})` : `Confirmed (${r.confirmed_vulnerabilities_count})`}
           </button>
-
           <button
             type="button"
             onClick={() => setSelectedStatus("POTENTIAL_RISK")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-              selectedStatus === "POTENTIAL_RISK"
-                ? "bg-amber-600 text-white shadow-lg shadow-amber-950/50"
-                : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
+            className={`sec-filter-btn ${
+              selectedStatus === "POTENTIAL_RISK" ? "is-active is-active--amber" : ""
             }`}
           >
-            ⚠️ Şüpheliler ({r.potential_risks_count})
+            ⚠️ {isTr ? `Şüpheli (${r.potential_risks_count})` : `Potential (${r.potential_risks_count})`}
           </button>
-
           <button
             type="button"
             onClick={() => setSelectedStatus("SAFE_OR_FALSE_POSITIVE")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-              selectedStatus === "SAFE_OR_FALSE_POSITIVE"
-                ? "bg-emerald-600 text-white shadow-lg shadow-emerald-950/50"
-                : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
+            className={`sec-filter-btn ${
+              selectedStatus === "SAFE_OR_FALSE_POSITIVE" ? "is-active is-active--emerald" : ""
             }`}
           >
-            🛡️ Elenenler ({r.false_positives_filtered_count})
+            🛡️ {isTr ? `Temiz (${r.false_positives_filtered_count})` : `Safe (${r.false_positives_filtered_count})`}
           </button>
         </div>
 
-        <div className="w-full sm:w-64">
+        <div className="sec-search-wrap">
+          <span className="sec-search-icon">🔍</span>
           <input
             type="text"
-            placeholder="Test veya URL ara..."
+            placeholder={isTr ? "Test, URL veya kanarya ara..." : "Search test, URL or payload..."}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-rose-500"
+            className="sec-search-input"
           />
         </div>
       </div>
 
-      {/* ── 3. Kanarya Doğrulama Kartları Listesi (Verification Items) ────── */}
-      <div className="space-y-3">
-        {filteredItems.length === 0 ? (
-          <div className="p-8 text-center bg-slate-900/40 rounded-2xl border border-slate-800 space-y-2">
-            <span className="text-3xl">🔍</span>
-            <h4 className="text-sm font-bold text-slate-300">
-              Seçilen kriterlere uygun DAST doğrulama sonucu bulunamadı.
-            </h4>
-            <p className="text-xs text-slate-500">
-              Filtrelerinizi sıfırlayarak tüm test sonuçlarını görüntüleyebilirsiniz.
-            </p>
-          </div>
-        ) : (
-          filteredItems.map((item) => {
-            const statusCfg = STATUS_CONFIG[item.verification_status] || STATUS_CONFIG.SAFE_OR_FALSE_POSITIVE;
+      {/* ── 3. Test Sonuç Kartları ── */}
+      {filteredItems.length === 0 ? (
+        <div className="sec-empty">
+          <span className="sec-empty-icon">🔍</span>
+          <h4>
+            {isTr ? "Filtreyle Eşleşen Sonuç Bulunamadı" : "No Matching Verification Results"}
+          </h4>
+          <p>
+            {isTr
+              ? "Farklı bir durum filtresi seçerek veya arama kutusunu temizleyerek tüm sonuçları görüntüleyebilirsiniz."
+              : "Adjust your status filter or search query to inspect other probes."}
+          </p>
+        </div>
+      ) : (
+        <div className="sec-stack">
+          {filteredItems.map((item) => {
+            const statusCfg =
+              STATUS_CONFIG[item.verification_status] || STATUS_CONFIG.SAFE_OR_FALSE_POSITIVE;
             const catCfg = CATEGORY_CONFIG[item.category] || {
               labelTr: "Genel Güvenlik Testi",
               labelEn: "Security Test",
               icon: "🛡️",
               cwe: "CWE",
             };
+            const isConfirmed = item.verification_status === "CONFIRMED";
+            const isSafe = item.verification_status === "SAFE_OR_FALSE_POSITIVE";
 
             return (
-              <div
-                key={item.test_id}
-                className={`bg-slate-900/60 border ${statusCfg.border} rounded-2xl p-4.5 space-y-3 hover:border-slate-700 transition`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base">{catCfg.icon}</span>
-                    <span className="font-bold text-white text-sm">{item.test_name}</span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-950 border border-slate-800 text-rose-300">
-                      {catCfg.cwe}
-                    </span>
+              <div key={item.test_id} className={`sec-card ${statusCfg.cardClass}`}>
+                <div className="sec-card-header">
+                  <div className="sec-card-title-wrap">
+                    <span>{catCfg.icon}</span>
+                    <h3 className="sec-card-title">{item.test_name}</h3>
+                    <span className="sec-mono-chip">{catCfg.cwe}</span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border flex items-center gap-1 ${statusCfg.badge}`}>
+                  <div className="sec-filter-row">
+                    <span className={`sec-badge ${statusCfg.badgeClass}`}>
                       <span>{statusCfg.icon}</span>
-                      <span>{lang === "tr" ? statusCfg.labelTr : statusCfg.labelEn}</span>
+                      <span>{isTr ? statusCfg.labelTr : statusCfg.labelEn}</span>
                     </span>
-
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-950 border border-slate-800 text-slate-300">
-                      %{item.confidence_percentage} Güven
+                    <span className="sec-badge sec-badge--neutral">
+                      %{item.confidence_percentage} {isTr ? "Güven" : "Confidence"}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-400">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-slate-500">Hedef:</span>
-                    <span className="text-slate-200">{item.target_endpoint}</span>
-                  </div>
+                <div className="sec-chip-row">
+                  <span className="sec-chip-label">{isTr ? "Hedef:" : "Target:"}</span>
+                  <span className="sec-mono-chip">{item.target_endpoint}</span>
                   {item.parameter_tested && (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-slate-500">Parametre:</span>
-                      <span className="text-cyan-300 font-bold">{item.parameter_tested}</span>
-                    </div>
+                    <>
+                      <span className="sec-chip-label">{isTr ? "Parametre:" : "Param:"}</span>
+                      <span className="sec-mono-chip">{item.parameter_tested}</span>
+                    </>
                   )}
                 </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {item.description}
-                </p>
+                <p className="sec-card-desc">{item.description}</p>
 
-                {/* Kanarya Probu ve Kanıt Snippet'ı */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono">
-                  <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
-                    <div className="text-[10px] uppercase font-sans font-bold text-slate-400">
-                      🧪 Kullanılan Zararsız Kanarya (Payload):
+                <div className="sec-kv-grid">
+                  <div className="sec-kv-box">
+                    <div className="sec-kv-label">
+                      🧪 {isTr ? "Gönderilen Kanarya (Payload)" : "Canary Payload"}
                     </div>
-                    <div className="text-rose-300 mt-1 font-semibold truncate">
-                      {item.canary_payload}
-                    </div>
+                    <div className="sec-kv-val is-warn">{item.canary_payload}</div>
                   </div>
 
-                  <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
-                    <div className="text-[10px] uppercase font-sans font-bold text-slate-400">
-                      🔍 Teyit Kanıtı (Evidence Snippet):
+                  <div className="sec-kv-box">
+                    <div className="sec-kv-label">
+                      🔍 {isTr ? "Sunucu Yanıt Kanıtı" : "Evidence Snippet"}
                     </div>
-                    <div
-                      className={`mt-1 font-semibold truncate ${
-                        item.verification_status === "CONFIRMED"
-                          ? "text-rose-400"
-                          : "text-emerald-400"
-                      }`}
-                    >
-                      {item.evidence_response_snippet || "Yanıt başarıyla doğrulandı"}
+                    <div className={`sec-kv-val ${isConfirmed ? "is-danger" : "is-ok"}`}>
+                      {item.evidence_response_snippet ||
+                        (isTr ? "Yanıt başarıyla doğrulandı" : "Response verified cleanly")}
                     </div>
                   </div>
                 </div>
 
-                {/* Çözüm ve İyileştirme */}
-                <div className="p-2.5 bg-rose-950/20 border border-rose-500/20 rounded-lg text-xs text-rose-200 leading-relaxed">
-                  <strong className="text-rose-300">💡 Kurumsal Çözüm:</strong> {item.remediation}
-                </div>
+                {item.remediation && (
+                  <div
+                    className={`sec-callout ${
+                      isConfirmed
+                        ? "sec-callout--danger"
+                        : isSafe
+                        ? "sec-callout--info"
+                        : "sec-callout--warn"
+                    }`}
+                  >
+                    <strong>💡 {isTr ? "Önerilen Aksiyon:" : "Remediation:"}</strong>{" "}
+                    {item.remediation}
+                  </div>
+                )}
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
 
-      {/* ── 4. Kurumsal DAST Savunma Standartları ve İpuçları ─────────────── */}
-      <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-5 space-y-3">
-        <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-          <span>🛡️</span> DAST Otomatik Doğrulama Prensipleri (TestSprite & Virgosol Standartları)
-        </h4>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-400">
-          <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-            <strong className="text-white block">1. Sıfır Sistem Hasarı (Non-Destructive)</strong>
-            Kanaryalar yalnızca varlık ve yansıma tespiti yapar. Veritabanı silme veya zararlı JS çalıştırma riski taşımaz.
+      {/* ── 4. DAST Doğrulama İlkeleri (Özet) ── */}
+      <div className="sec-card">
+        <div className="sec-card-header">
+          <div className="sec-card-title-wrap">
+            <span>🛡️</span>
+            <h4 className="sec-card-title">
+              {isTr ? "DAST Doğrulama İlkeleri" : "DAST Verification Principles"}
+            </h4>
           </div>
-          <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-            <strong className="text-white block">2. Yanlış Pozitif Ayıklama (False Positive Filtering)</strong>
-            Statik tarayıcıların bildirdiği aldatıcı açıklar, dinamik kanarya yanıtı ile taranarak geliştiricilerin boşa vakit kaybetmesi önlenir.
+        </div>
+        <div className="sec-grid-3">
+          <div className="sec-kv-box">
+            <div className="sec-kv-label">
+              1. {isTr ? "Sıfır Sistem Hasarı" : "Non-Destructive"}
+            </div>
+            <div className="sec-card-desc">
+              {isTr
+                ? "Kanaryalar veri silmez veya zararlı kod çalıştırmaz; yalnızca yansıma ve erişim durumunu ölçer."
+                : "Canaries never mutate data or execute harmful scripts; they strictly measure reflection and access."}
+            </div>
           </div>
-          <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-            <strong className="text-white block">3. Canlı Kanıt Kaydı (Evidence Snippet)</strong>
-            Her doğrulanan açık için HTTP durum kodu ve yansıtılan ham kanıt metni raporlanarak doğrudan aksiyon alınması sağlanır.
+          <div className="sec-kv-box">
+            <div className="sec-kv-label">
+              2. {isTr ? "Yanlış Pozitif Eleme" : "False-Positive Filtering"}
+            </div>
+            <div className="sec-card-desc">
+              {isTr
+                ? "Statik taramaların yanlış alarmları canlı yanıt doğrulamasıyla elenerek ekip zamanı korunur."
+                : "Eliminates misleading static alerts using live response evidence."}
+            </div>
+          </div>
+          <div className="sec-kv-box">
+            <div className="sec-kv-label">
+              3. {isTr ? "Canlı Kanıt Kaydı" : "Evidence Proof"}
+            </div>
+            <div className="sec-card-desc">
+              {isTr
+                ? "Her test için HTTP durum kodu ve yanıt özeti saklanarak doğrudan geliştirici aksiyonu sağlanır."
+                : "Retains HTTP status codes and snippets for immediate engineering triage."}
+            </div>
           </div>
         </div>
       </div>
     </div>
   );
 }
-
