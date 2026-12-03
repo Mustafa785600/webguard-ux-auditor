@@ -85,7 +85,18 @@ class PlaywrightQAScanner(BaseScanner):
         slow_endpoints: List[dict] = []
         cors_issues: List[dict] = []
 
+        async def _capture_and_broadcast_jpeg(pg) -> Optional[str]:
+            """Capture lightweight JPEG frame for fast live streaming and finding snapshots."""
+            try:
+                raw = await pg.screenshot(type="jpeg", quality=55, full_page=False)
+                b64 = "data:image/jpeg;base64," + base64.b64encode(raw).decode()
+                await live_hub.broadcast_frame(b64)
+                return b64
+            except Exception:
+                return None
+
         try:
+            live_hub.set_chromium_status("starting")
             async with async_playwright() as p:
                 browser = await p.chromium.launch(
                     headless=True,
@@ -189,16 +200,13 @@ class PlaywrightQAScanner(BaseScanner):
                 live_hub.record_action(f"Hedef URL'ye bağlanılıyor: {target_url}", action_type="NAVIGATE", target=target_url, coords={"x": 640, "y": 70})
                 try:
                     await page.goto(target_url, wait_until="domcontentloaded", timeout=15000)
-                    await page.wait_for_timeout(1500)
                 except Exception:
                     pass
 
-                # ── 2. Initial screenshot (before interactions) ──────────
+                # ── 2. Initial screenshot (immediately after DOM loads) ─
+                screenshot_initial_b64 = await _capture_and_broadcast_jpeg(page)
                 try:
-                    screenshot_initial_b64 = "data:image/png;base64," + base64.b64encode(
-                        await page.screenshot(type="png", full_page=False)
-                    ).decode()
-                    await live_hub.broadcast_frame(screenshot_initial_b64)
+                    await page.wait_for_timeout(900)
                 except Exception:
                     pass
 
@@ -209,13 +217,7 @@ class PlaywrightQAScanner(BaseScanner):
                     if consent_res.detected:
                         live_hub.record_action(f"Çerez / KVKK: {consent_res.details}", action_type="COOKIE", target=consent_res.button_text or "banner", coords={"x": 640, "y": 700})
                         interaction_log.append(f"Cookie / KVKK: {consent_res.details}")
-                        try:
-                            cookie_frame = "data:image/png;base64," + base64.b64encode(
-                                await page.screenshot(type="png", full_page=False)
-                            ).decode()
-                            await live_hub.broadcast_frame(cookie_frame)
-                        except Exception:
-                            pass
+                        await _capture_and_broadcast_jpeg(page)
                         if consent_res.dark_pattern_detected:
                             forced_cookie_finding = CookieConsentManager.formulate_compliance_finding(consent_res, target_url)
                             if forced_cookie_finding:
@@ -232,13 +234,7 @@ class PlaywrightQAScanner(BaseScanner):
                     if scroll_res.total_scrolled_px > 0:
                         live_hub.record_action(f"Doğal İnsan Kaydırması: {scroll_res.total_scrolled_px}px ({scroll_res.scroll_steps} adım)", action_type="SCROLL", target="viewport", coords={"x": 640, "y": 420})
                         interaction_log.append(f"Smooth Scroll: {scroll_res.details}")
-                        try:
-                            scroll_frame = "data:image/png;base64," + base64.b64encode(
-                                await page.screenshot(type="png", full_page=False)
-                            ).decode()
-                            await live_hub.broadcast_frame(scroll_frame)
-                        except Exception:
-                            pass
+                        await _capture_and_broadcast_jpeg(page)
                         if scroll_res.broken_images_detected > 0:
                             broken_finding = HumanScrollEngine.formulate_broken_assets_finding(scroll_res, target_url)
                             if broken_finding:
@@ -274,13 +270,7 @@ class PlaywrightQAScanner(BaseScanner):
                         page, target_url, interaction_log
                     )
                     findings.extend(form_findings)
-                    try:
-                        form_frame = "data:image/png;base64," + base64.b64encode(
-                            await page.screenshot(type="png", full_page=False)
-                        ).decode()
-                        await live_hub.broadcast_frame(form_frame)
-                    except Exception:
-                        pass
+                    await _capture_and_broadcast_jpeg(page)
 
                 # ── 5. Navigation link traversal ─────────────────────────
                 nav_findings = await self._traverse_nav_links(
@@ -297,13 +287,7 @@ class PlaywrightQAScanner(BaseScanner):
                         menu_finding = NavigationMenuExplorer.formulate_menu_summary_finding(menu_res, target_url)
                         if menu_finding:
                             findings.append(menu_finding)
-                    try:
-                        menu_frame = "data:image/png;base64," + base64.b64encode(
-                            await page.screenshot(type="png", full_page=False)
-                        ).decode()
-                        await live_hub.broadcast_frame(menu_frame)
-                    except Exception:
-                        pass
+                    await _capture_and_broadcast_jpeg(page)
                 except Exception:
                     pass
 
@@ -329,13 +313,7 @@ class PlaywrightQAScanner(BaseScanner):
                         if journey_finding:
                             journey_finding.screenshot_before_b64 = screenshot_initial_b64
                             findings.append(journey_finding)
-                    try:
-                        journey_frame = "data:image/png;base64," + base64.b64encode(
-                            await page.screenshot(type="png", full_page=False)
-                        ).decode()
-                        await live_hub.broadcast_frame(journey_frame)
-                    except Exception:
-                        pass
+                    await _capture_and_broadcast_jpeg(page)
                 except Exception:
                     pass
 
@@ -346,13 +324,7 @@ class PlaywrightQAScanner(BaseScanner):
                     )
                     self.persona_audit_report = persona_rep
                     findings.extend(persona_findings)
-                    try:
-                        persona_frame = "data:image/png;base64," + base64.b64encode(
-                            await page.screenshot(type="png", full_page=False)
-                        ).decode()
-                        await live_hub.broadcast_frame(persona_frame)
-                    except Exception:
-                        pass
+                    await _capture_and_broadcast_jpeg(page)
                 except Exception as p_err:
                     import logging
                     logging.error(f"[Persona Simulation Error] {p_err}", exc_info=True)
@@ -369,14 +341,9 @@ class PlaywrightQAScanner(BaseScanner):
                     pass
 
                 # Capture final state screenshot (after all interactions & error triggers)
-                screenshot_final_b64: Optional[str] = None
-                try:
-                    screenshot_final_b64 = "data:image/png;base64," + base64.b64encode(
-                        await page.screenshot(type="png", full_page=False)
-                    ).decode()
-                    await live_hub.broadcast_frame(screenshot_final_b64)
-                except Exception:
-                    screenshot_final_b64 = screenshot_initial_b64
+                screenshot_final_b64: Optional[str] = (
+                    await _capture_and_broadcast_jpeg(page)
+                ) or screenshot_initial_b64
 
                 if cdp:
                     try:
@@ -387,7 +354,23 @@ class PlaywrightQAScanner(BaseScanner):
                 await context.close()
                 await browser.close()
 
-        except Exception:
+        except Exception as pw_exc:
+            import logging
+            err_msg = str(pw_exc)
+            logging.warning(f"[PlaywrightQA] Headless Chromium unavailable: {err_msg}")
+            lower_err = err_msg.lower()
+            if "executable doesn't exist" in lower_err or "playwright install" in lower_err or "host system is missing dependencies" in lower_err:
+                reason = "Sunucu ortamında headless Chromium ikili dosyası veya sistem bağımlılığı kurulu değil."
+            elif "timeout" in lower_err:
+                reason = "Chromium sayfa açılışı veya başlatma zaman aşımına uğradı."
+            else:
+                reason = f"Chromium başlatılamadı ({err_msg[:120]})."
+            live_hub.set_chromium_status("unavailable", reason)
+            live_hub.record_action(
+                f"Chromium ekran akışı kullanılamıyor: {reason}",
+                action_type="GATE",
+                target="chromium_engine",
+            )
             return findings
 
         # ── Formulate Runtime Findings ───────────────────────────────────

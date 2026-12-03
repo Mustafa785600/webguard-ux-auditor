@@ -28,6 +28,8 @@ class LiveStreamHub:
         self.active_clients: Set[WebSocket] = set()
         self.total_frames_emitted: int = 0
         self.started_at: Optional[float] = None
+        self.chromium_status: str = "idle"  # idle | starting | streaming | unavailable
+        self.chromium_error: Optional[str] = None
 
     def start_session(self, target_url: str):
         self.is_active = True
@@ -36,6 +38,8 @@ class LiveStreamHub:
         self.recent_actions.clear()
         self.total_frames_emitted = 0
         self.started_at = time.time()
+        self.chromium_status = "starting"
+        self.chromium_error = None
         self.record_action(
             label=f"Canlı tarayıcı oturumu başlatıldı: {target_url}",
             action_type="NAVIGATE",
@@ -46,6 +50,21 @@ class LiveStreamHub:
     def end_session(self, summary: str = "Oturum tamamlandı."):
         self.is_active = False
         self.record_action(label=summary, action_type="COMPLETE", target="system")
+
+    def set_chromium_status(self, status: str, error: Optional[str] = None):
+        """Updates headless Chromium lifecycle status and broadcasts it to clients."""
+        self.chromium_status = status
+        self.chromium_error = error
+        payload = {
+            "type": "CHROMIUM_STATUS",
+            "status": status,
+            "error": error,
+        }
+        if self.active_clients:
+            try:
+                asyncio.create_task(self._broadcast_json(payload))
+            except RuntimeError:
+                pass
 
     def record_action(
         self,
@@ -91,6 +110,8 @@ class LiveStreamHub:
 
         self.latest_frame_b64 = clean_b64
         self.total_frames_emitted += 1
+        self.chromium_status = "streaming"
+        self.chromium_error = None
 
         # Throttle WebSocket emissions to prevent TCP queue buffer drops (max ~12 FPS)
         now = time.time()
@@ -129,7 +150,9 @@ class LiveStreamHub:
             "is_active": self.is_active,
             "target_url": self.target_url,
             "latest_frame": self.latest_frame_b64,
-            "recent_actions": list(self.recent_actions)
+            "recent_actions": list(self.recent_actions),
+            "chromium_status": self.chromium_status,
+            "chromium_error": self.chromium_error,
         }
         try:
             await ws.send_json(initial_payload)
@@ -149,7 +172,9 @@ class LiveStreamHub:
             "total_frames": self.total_frames_emitted,
             "latest_frame": self.latest_frame_b64,
             "recent_actions": list(self.recent_actions),
-            "client_count": len(self.active_clients)
+            "client_count": len(self.active_clients),
+            "chromium_status": self.chromium_status,
+            "chromium_error": self.chromium_error,
         }
 
 

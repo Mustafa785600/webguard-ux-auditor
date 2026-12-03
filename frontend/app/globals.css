@@ -7046,6 +7046,52 @@ body {
   margin: 0;
 }
 
+.cdp-unavailable-box {
+  gap: 10px;
+}
+
+.cdp-unavailable-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.cdp-unavailable-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.cdp-switch-web-btn {
+  margin-top: 4px;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 7px;
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s, opacity 0.15s;
+}
+
+.cdp-switch-web-btn:hover {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+
+.cdp-switch-web-btn.secondary {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+}
+
 /* Dynamic Laser Scanning Beam Sweep */
 .ai-laser-scanner {
   position: absolute;

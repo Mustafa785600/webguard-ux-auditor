@@ -79,6 +79,8 @@ export default function LiveScreencastPanel({
   const [activeAction, setActiveAction] = useState<ActionItem | null>(null);
   const [viewMode, setViewMode] = useState<"web" | "cdp">("web");
   const [autoFollow, setAutoFollow] = useState<boolean>(true);
+  const [chromiumStatus, setChromiumStatus] = useState<"idle" | "starting" | "streaming" | "unavailable">("starting");
+  const [chromiumError, setChromiumError] = useState<string | null>(null);
 
   const hudListRef = useRef<HTMLDivElement>(null);
   const prevActionCountRef = useRef<number>(0);
@@ -349,6 +351,12 @@ export default function LiveScreencastPanel({
         if (!isSubscribed) return;
         if (data.latest_frame) {
           setFrame(data.latest_frame);
+          setChromiumStatus("streaming");
+        } else if (data.chromium_status) {
+          setChromiumStatus(data.chromium_status);
+        }
+        if (data.chromium_error) {
+          setChromiumError(data.chromium_error);
         }
         if (data.recent_actions && data.recent_actions.length > 0) {
           mergeIncomingActions(data.recent_actions);
@@ -381,12 +389,19 @@ export default function LiveScreencastPanel({
           if (payload.type === "FRAME" && payload.data) {
             setFrame(payload.data);
             setFrameCount((prev) => prev + 1);
+            setChromiumStatus("streaming");
+            setChromiumError(null);
             setConnected(true);
+          } else if (payload.type === "CHROMIUM_STATUS") {
+            if (payload.status) setChromiumStatus(payload.status);
+            if (payload.error !== undefined) setChromiumError(payload.error);
           } else if (payload.type === "ACTION") {
             mergeIncomingActions([payload]);
             setActiveAction(payload);
           } else if (payload.type === "INIT_STATE") {
             if (payload.latest_frame) setFrame(payload.latest_frame);
+            if (payload.chromium_status) setChromiumStatus(payload.chromium_status);
+            if (payload.chromium_error) setChromiumError(payload.chromium_error);
             if (payload.recent_actions && payload.recent_actions.length > 0) {
               mergeIncomingActions(payload.recent_actions);
               setActiveAction(payload.recent_actions[payload.recent_actions.length - 1]);
@@ -554,18 +569,49 @@ export default function LiveScreencastPanel({
                     className="viewport-live-img"
                   />
                 </div>
+              ) : chromiumStatus === "unavailable" ? (
+                <div className="viewport-waiting-cdp cdp-unavailable-box">
+                  <div className="cdp-unavailable-badge">
+                    {isTr ? "CHROMIUM AKISI DEVRE DISI" : "CHROMIUM STREAM UNAVAILABLE"}
+                  </div>
+                  <h4 className="cdp-unavailable-title">
+                    {isTr
+                      ? "Bu sunucu ortamında Chromium ekran görüntüsü açılamadı"
+                      : "Headless Chromium could not start in this server environment"}
+                  </h4>
+                  <p>
+                    {chromiumError ||
+                      (isTr
+                        ? "Bulut ortamında headless tarayıcı kısıtı olabilir. Sayfa denetimi arka planda HTTP tarayıcılarıyla devam ediyor."
+                        : "The server lacks Chromium binaries or memory. Audits continue via HTTP scanners.")}
+                  </p>
+                  <button
+                    type="button"
+                    className="cdp-switch-web-btn"
+                    onClick={() => setViewMode("web")}
+                  >
+                    {isTr ? "Gerçek Sayfa Görünümüne Geç →" : "Switch to Live Web View →"}
+                  </button>
+                </div>
               ) : (
                 <div className="viewport-waiting-cdp">
                   <div className="hud-empty-spinner" />
                   <p>
                     {isTr
-                      ? "Chromium ekran görüntüsü hazırlanıyor. Hedef siteyi hemen görmek için yukarıdan 'Gerçek Sayfa' görünümünü seçebilirsiniz."
-                      : "Waiting for Chromium frame. Switch to 'Live Web' above to preview immediately."}
+                      ? "Chromium ekran görüntüsü hazırlanıyor. Hedef sayfa açılınca canlı kareler burada belirecektir; beklemek istemezseniz 'Gerçek Sayfa' görünümüne geçebilirsiniz."
+                      : "Waiting for initial Chromium paint. Live frames will appear once the page opens, or switch to 'Live Web'."}
                   </p>
+                  <button
+                    type="button"
+                    className="cdp-switch-web-btn secondary"
+                    onClick={() => setViewMode("web")}
+                  >
+                    {isTr ? "Gerçek Sayfa'yı Aç" : "Open Live Web"}
+                  </button>
                 </div>
               )}
 
-              {isActive && (
+              {isActive && (viewMode === "web" || Boolean(frame)) && (
                 <>
                   <div
                     className={`ai-laser-scanner ${
