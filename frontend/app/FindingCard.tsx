@@ -272,9 +272,9 @@ export default function FindingCard({
                     e.stopPropagation();
                     setShowDiagnosticModal(true);
                   }}
-                  title="Tam Ekran Öncesi / Sonrası Karşılaştırma ve Teşhis Paneli"
+                  title="Tam Ekran Teşhis, Kök Neden ve Çözüm Paneli"
                 >
-                  ⚡ {t.zoomInspect || "Zengin Teşhis & Öncesi/Sonrası Paneli"}
+                  {t.zoomInspect || "🔍 Büyüt & İncele"}
                 </button>
               </div>
             </div>
@@ -422,8 +422,7 @@ export default function FindingCard({
           {finding.reproduction_steps && finding.reproduction_steps.length > 0 && (
             <div className="reproduction-trace-block">
               <div className="reproduction-trace-header">
-                <span className="trace-icon">👣</span>
-                <span className="trace-title">{t.reproductionTrace || "Adım Adım Hata İzi (Reproduction Trace)"}</span>
+                <span className="trace-title">{t.reproductionTrace || "👣 Adım Adım Hata İzi (Reproduction Trace)"}</span>
               </div>
               <div className="reproduction-trace-list">
                 {finding.reproduction_steps.map((step, idx) => (
@@ -440,8 +439,7 @@ export default function FindingCard({
           {finding.root_cause_hypothesis && (
             <div className="rca-hypothesis-block">
               <div className="rca-hypothesis-header">
-                <span className="rca-icon">🧠</span>
-                <span className="rca-title">{t.rootCauseHypothesis || "Yapay Zeka Kök Neden Hipotezi"}</span>
+                <span className="rca-title">{t.rootCauseHypothesis || "🧠 Yapay Zeka Kök Neden Hipotezi"}</span>
                 {rcaMeta && (
                   <span className="rca-sub-badge" style={{ color: rcaMeta.color, borderColor: rcaMeta.color }}>
                     {rcaMeta.icon} {rcaLabel}
@@ -478,7 +476,7 @@ export default function FindingCard({
                   onClick={() => setShowDiagnosticModal(true)}
                   title="Tam Ekran İncele & Karşılaştır"
                 >
-                  🔍 {t.zoomInspect || "Büyüt & İncele"}
+                  {t.zoomInspect || "🔍 Büyüt & İncele"}
                 </button>
               </div>
 
@@ -567,7 +565,7 @@ export default function FindingCard({
       {/* TestSprite Failure Diagnostic Fullscreen Modal */}
       {showDiagnosticModal && (
         <DiagnosticBundleModal
-          finding={rawFinding}
+          finding={finding}
           lang={lang}
           onClose={() => setShowDiagnosticModal(false)}
         />
