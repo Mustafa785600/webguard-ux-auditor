@@ -76,7 +76,12 @@ function inferSnapshotContext(finding: Finding, lang: Language) {
     };
   }
 
-  const isNetwork =
+  const isPerfOrNet =
+    id.startsWith("perf_") ||
+    id.startsWith("chaos_") ||
+    id.startsWith("rl_") ||
+    id.startsWith("waf_") ||
+    id.startsWith("mem_") ||
     loc.includes("api") ||
     loc.includes("endpoint") ||
     code.includes("status") ||
@@ -84,11 +89,11 @@ function inferSnapshotContext(finding: Finding, lang: Language) {
     id.includes("cors") ||
     id.includes("api");
 
-  if (isNetwork) {
+  if (isPerfOrNet) {
     return {
-      snapshotTitle: lang === "tr" ? "Ağ İsteği / API Yanıt Anlık Görüntüsü" : "Network Request / API Snapshot",
-      snapshotBadge: lang === "tr" ? "Ağ / API" : "Network / API",
-      defaultTeam: lang === "tr" ? "Backend & API Ekibi" : "Backend & API Team",
+      snapshotTitle: lang === "tr" ? "Ağ İsteği / Performans Anlık Görüntüsü" : "Network / Performance Snapshot",
+      snapshotBadge: lang === "tr" ? "Ağ & Performans" : "Network & Perf",
+      defaultTeam: lang === "tr" ? "Backend & Altyapı Ekibi" : "Backend & Infra Team",
     };
   }
 
@@ -99,14 +104,87 @@ function inferSnapshotContext(finding: Finding, lang: Language) {
   };
 }
 
-function formatEvidenceValue(val: unknown): string {
-  if (val === null || val === undefined) return "—";
-  if (typeof val === "boolean") return val ? "Evet / True" : "Hayır / False";
-  if (typeof val === "string" || typeof val === "number") return String(val);
+const EVIDENCE_KEY_LABELS_TR: Record<string, string> = {
+  checked_url: "Kontrol Edilen Adres",
+  http_status: "HTTP Durum Kodu",
+  status_codes: "HTTP Durum Dağılımı",
+  success_rate_pct: "Başarı Oranı",
+  total_requests: "Toplam Gönderilen İstek",
+  concurrency: "Eşzamanlı İstek Sayısı",
+  p50_ms: "Medyan Gecikme (P50)",
+  p90_ms: "P90 Gecikme",
+  p95_ms: "P95 Gecikme (SLA)",
+  p99_ms: "P99 Gecikme",
+  avg_ms: "Ortalama Gecikme",
+  ttfb_ms: "İlk Bayt Süresi (TTFB)",
+  throughput_req_sec: "Saniyedeki İstek (RPS)",
+  present_security_headers: "Yanıtta Bulunan Güvenlik Başlıkları",
+  content_encoding: "İçerik Sıkıştırma (Encoding)",
+  cookie_name: "Çerez Adı",
+  issues: "Tespit Edilen Eksikler",
+  waf_vendor: "Algılanan WAF / CDN",
+  error: "Hata Mesajı",
+};
+
+function describeHttpCode(code: string, isTr: boolean): string {
+  const mapTr: Record<string, string> = {
+    "200": "Başarılı",
+    "401": "Yetkisiz",
+    "403": "Erişim Engellendi / WAF",
+    "404": "Bulunamadı",
+    "429": "Hız Sınırı Aşıldı",
+    "500": "Sunucu Hatası",
+    "502": "Ağ Geçidi Hatası",
+    "503": "Hizmet Kullanılamıyor",
+    "504": "Zaman Aşımı",
+  };
+  const mapEn: Record<string, string> = {
+    "200": "OK",
+    "401": "Unauthorized",
+    "403": "Forbidden / Blocked",
+    "404": "Not Found",
+    "429": "Rate Limited",
+    "500": "Server Error",
+    "502": "Bad Gateway",
+    "503": "Service Unavailable",
+    "504": "Gateway Timeout",
+  };
+  return (isTr ? mapTr[code] : mapEn[code]) || "";
+}
+
+function formatEvidenceField(key: string, val: unknown, isTr: boolean): { label: string; display: string } {
+  const label = (isTr && EVIDENCE_KEY_LABELS_TR[key]) || key.replace(/_/g, " ");
+
+  if (val === null || val === undefined) return { label, display: "—" };
+  if (typeof val === "boolean") return { label, display: val ? (isTr ? "Evet" : "True") : (isTr ? "Hayır" : "False") };
+
+  if (key === "status_codes" && typeof val === "object" && !Array.isArray(val)) {
+    const parts = Object.entries(val as Record<string, number>).map(([code, cnt]) => {
+      const hint = describeHttpCode(code, isTr);
+      return hint ? `${cnt} × HTTP ${code} (${hint})` : `${cnt} × HTTP ${code}`;
+    });
+    return { label, display: parts.join(", ") || "—" };
+  }
+
+  if (key === "success_rate_pct" && typeof val === "number") {
+    return { label, display: `%${val}` };
+  }
+
+  if (key.endsWith("_ms") && typeof val === "number") {
+    return { label, display: `${val} ms` };
+  }
+
+  if (Array.isArray(val)) {
+    if (val.length === 0) return { label, display: isTr ? "Hiçbiri bulunamadı" : "None" };
+    return { label, display: val.join(", ") };
+  }
+
+  if (typeof val === "string" || typeof val === "number") return { label, display: String(val) };
+
   try {
-    return JSON.stringify(val);
+    return { label, display: JSON.stringify(val) };
   } catch {
-    return String(val);
+    return { label, display: String(val) };
   }
 }
 
@@ -148,74 +226,31 @@ export default function DiagnosticBundleModal({
   }, [finding.page_url]);
 
   const reproductionSteps = useMemo(() => {
-    if (finding.reproduction_steps && finding.reproduction_steps.length > 0) {
-      return finding.reproduction_steps.map((step, idx) => ({
-        phase: isTr ? `Adım ${idx + 1}` : `Step ${idx + 1}`,
-        text: step.replace(/^\d+\.\s*/, ""),
-      }));
+    if (!finding.reproduction_steps || finding.reproduction_steps.length === 0) {
+      return [];
     }
-
-    const targetUrl = finding.page_url || (isTr ? "Hedef uygulama adresi" : "Target application URL");
-    const targetLoc = finding.target_location || (isTr ? "Sayfa belgesi / HTTP yanıtı" : "DOM document / HTTP response");
-    const lineNote = finding.line_number
-      ? isTr
-        ? ` (satır ${finding.line_number})`
-        : ` (line ${finding.line_number})`
-      : "";
-
-    if (isTr) {
-      return [
-        {
-          phase: "1. Hedef Erişimi",
-          text: `Tarayıcı veya güvenlik denetleyicisi ile "${targetUrl}" adresine istek gönderilir.`,
-        },
-        {
-          phase: "2. Kapsam İncelemesi",
-          text: `"${targetLoc}"${lineNote} bileşeni / yanıt başlıkları incelemeye alınır.`,
-        },
-        {
-          phase: "3. Kural Kontrolü",
-          text: `[${finding.id}] denetim kuralına göre beklenen koruma veya kalite koşulu test edilir.`,
-        },
-        {
-          phase: "4. Anomali Tespiti",
-          text: `Beklenen yapılandırma veya davranış eksik olduğu için "${finding.title}" bulgusu üretilir.`,
-        },
-      ];
-    }
-
-    return [
-      {
-        phase: "1. Target Access",
-        text: `Open "${targetUrl}" with the browser/security scanner.`,
-      },
-      {
-        phase: "2. Scope Inspection",
-        text: `Inspect "${targetLoc}"${lineNote} configuration or DOM node.`,
-      },
-      {
-        phase: "3. Rule Verification",
-        text: `Evaluate rule [${finding.id}] against expected security/UX requirements.`,
-      },
-      {
-        phase: "4. Anomaly Confirmed",
-        text: `Condition failed and triggered finding "${finding.title}".`,
-      },
-    ];
-  }, [finding, isTr]);
+    return finding.reproduction_steps.map((step, idx) => ({
+      phase: isTr ? `Adım ${idx + 1}` : `Step ${idx + 1}`,
+      text: step.replace(/^\d+\.\s*/, ""),
+    }));
+  }, [finding.reproduction_steps, isTr]);
 
   const rootCause = finding.root_cause_hypothesis || finding.remediation;
   const currentCode = finding.problematic_code || "";
   const fixCode = finding.code_example || "";
-  const domSnapshot =
-    finding.dom_snapshot ||
-    finding.problematic_code ||
-    `// ${finding.target_location || finding.title}\n// Rule: ${finding.id}`;
+  const domSnapshot = finding.dom_snapshot || finding.problematic_code || "";
+  const hasRealSnapshot = Boolean(domSnapshot.trim());
 
   const evidenceEntries = useMemo(() => {
     if (!finding.evidence || typeof finding.evidence !== "object") return [];
     return Object.entries(finding.evidence).slice(0, 12);
   }, [finding.evidence]);
+
+  const hasInteractionLog = Boolean(finding.interaction_log && finding.interaction_log.length > 0);
+  const hasProofSection =
+    evidenceEntries.length > 0 || reproductionSteps.length > 0 || hasRealSnapshot || hasInteractionLog;
+  const proofCount =
+    evidenceEntries.length + reproductionSteps.length + (hasRealSnapshot ? 1 : 0);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -245,7 +280,8 @@ export default function DiagnosticBundleModal({
         risk_impact: finding.risk_impact || null,
         root_cause_hypothesis: rootCause,
         reproduction_trace: reproductionSteps.map((s) => `${s.phase}: ${s.text}`),
-        dom_snapshot: domSnapshot,
+        evidence: finding.evidence || null,
+        dom_snapshot: domSnapshot || null,
         deficient_code: currentCode || null,
         recommended_fix: fixCode || finding.remediation,
       },
@@ -279,8 +315,9 @@ export default function DiagnosticBundleModal({
       "h3. Root Cause (RCA)",
       rootCause,
       "",
-      "h3. Reproduction & Verification Steps",
-      steps,
+      ...(steps
+        ? ["", "h3. Reproduction & Verification Steps", steps]
+        : []),
       "",
       "h3. Remediation",
       finding.remediation,
@@ -370,14 +407,16 @@ export default function DiagnosticBundleModal({
             >
               {isTr ? "Özet & Nasıl Düzeltilir" : "Overview & Fix"}
             </button>
-            <button
-              type="button"
-              className={`diag-tab-btn ${activeTab === "trace" ? "active" : ""}`}
-              onClick={() => setActiveTab("trace")}
-            >
-              {isTr ? "Adım Adım İz & Kanıt" : "Trace & Evidence"}
-              <span className="diag-tab-count">{reproductionSteps.length}</span>
-            </button>
+            {hasProofSection && (
+              <button
+                type="button"
+                className={`diag-tab-btn ${activeTab === "trace" ? "active" : ""}`}
+                onClick={() => setActiveTab("trace")}
+              >
+                {isTr ? "Kanıt & Doğrulama" : "Evidence & Trace"}
+                {proofCount > 0 && <span className="diag-tab-count">{proofCount}</span>}
+              </button>
+            )}
             {hasScreenshots && (
               <button
                 type="button"
@@ -572,80 +611,33 @@ export default function DiagnosticBundleModal({
             </>
           )}
 
-          {/* TAB 2: REPRODUCTION TRACE & TECHNICAL EVIDENCE */}
-          {activeTab === "trace" && (
+          {/* TAB 2: EVIDENCE-FIRST PROOF & VERIFICATION */}
+          {activeTab === "trace" && hasProofSection && (
             <>
-              <section className="diag-section">
-                <div className="diag-section-header">
-                  <div className="diag-section-title-group">
-                    <span className="section-title">
-                      {isTr
-                        ? "ADIM ADIM DOĞRULAMA & HATA İZİ"
-                        : "STEP-BY-STEP REPRODUCTION TRACE"}
-                    </span>
-                  </div>
-                  <span className="diag-section-hint">
-                    {isTr
-                      ? "Bu adımları izleyerek bulguyu kendi ortamınızda doğrulayabilirsiniz."
-                      : "Follow these steps to reproduce or verify the finding."}
-                  </span>
-                </div>
-                <div className="diag-steps-timeline">
-                  {reproductionSteps.map((step, idx) => (
-                    <div key={idx} className="diag-step-item">
-                      <div className="diag-step-num-badge">{idx + 1}</div>
-                      <div className="diag-step-content">
-                        <div className="diag-step-phase">{step.phase}</div>
-                        <div className="diag-step-text">{step.text}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="diag-section">
-                <div className="diag-section-header">
-                  <div className="diag-section-title-group">
-                    <span className="section-title">{contextMeta.snapshotTitle}</span>
-                    <span className="diag-context-pill">{contextMeta.snapshotBadge}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="diag-snippet-copy-btn"
-                    onClick={() => handleCopyText(domSnapshot, setCopiedDom)}
-                  >
-                    {copiedDom
-                      ? isTr
-                        ? "✓ Kopyalandı"
-                        : "✓ Copied"
-                      : isTr
-                        ? "Kodu Kopyala"
-                        : "Copy Snippet"}
-                  </button>
-                </div>
-                <div className="diag-code-box">
-                  <pre className="diag-code-pre">
-                    <code>{domSnapshot}</code>
-                  </pre>
-                </div>
-              </section>
-
               {evidenceEntries.length > 0 && (
                 <section className="diag-section">
                   <div className="diag-section-header">
                     <div className="diag-section-title-group">
                       <span className="section-title">
-                        {isTr ? "TEKNİK KANIT ÖZETİ" : "TECHNICAL EVIDENCE"}
+                        {isTr ? "TEKNİK ÖLÇÜM & KANIT" : "TECHNICAL EVIDENCE"}
                       </span>
                     </div>
+                    <span className="diag-section-hint">
+                      {isTr
+                        ? "Denetim sırasında sunucu ve tarayıcıdan elde edilen gerçek veriler."
+                        : "Measured telemetry and responses observed during inspection."}
+                    </span>
                   </div>
                   <div className="diag-evidence-grid">
-                    {evidenceEntries.map(([key, value]) => (
-                      <div key={key} className="diag-evidence-item">
-                        <span className="diag-evidence-key">{key.replace(/_/g, " ")}</span>
-                        <span className="diag-evidence-val">{formatEvidenceValue(value)}</span>
-                      </div>
-                    ))}
+                    {evidenceEntries.map(([key, value]) => {
+                      const formatted = formatEvidenceField(key, value, isTr);
+                      return (
+                        <div key={key} className="diag-evidence-item">
+                          <span className="diag-evidence-key">{formatted.label}</span>
+                          <span className="diag-evidence-val">{formatted.display}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                   <details className="diag-raw-details">
                     <summary>
@@ -655,6 +647,65 @@ export default function DiagnosticBundleModal({
                       <code>{JSON.stringify(finding.evidence, null, 2)}</code>
                     </pre>
                   </details>
+                </section>
+              )}
+
+              {reproductionSteps.length > 0 && (
+                <section className="diag-section">
+                  <div className="diag-section-header">
+                    <div className="diag-section-title-group">
+                      <span className="section-title">
+                        {isTr
+                          ? "ADIM ADIM DOĞRULAMA İZİ"
+                          : "STEP-BY-STEP VERIFICATION TRACE"}
+                      </span>
+                    </div>
+                    <span className="diag-section-hint">
+                      {isTr
+                        ? "Tarayıcının/denetleyicinin bulguyu yakalarken izlediği gerçek adımlar."
+                        : "Actual steps executed by the scanner to detect this finding."}
+                    </span>
+                  </div>
+                  <div className="diag-steps-timeline">
+                    {reproductionSteps.map((step, idx) => (
+                      <div key={idx} className="diag-step-item">
+                        <div className="diag-step-num-badge">{idx + 1}</div>
+                        <div className="diag-step-content">
+                          <div className="diag-step-phase">{step.phase}</div>
+                          <div className="diag-step-text">{step.text}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {hasRealSnapshot && (
+                <section className="diag-section">
+                  <div className="diag-section-header">
+                    <div className="diag-section-title-group">
+                      <span className="section-title">{contextMeta.snapshotTitle}</span>
+                      <span className="diag-context-pill">{contextMeta.snapshotBadge}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="diag-snippet-copy-btn"
+                      onClick={() => handleCopyText(domSnapshot, setCopiedDom)}
+                    >
+                      {copiedDom
+                        ? isTr
+                          ? "✓ Kopyalandı"
+                          : "✓ Copied"
+                        : isTr
+                          ? "Kodu Kopyala"
+                          : "Copy Snippet"}
+                    </button>
+                  </div>
+                  <div className="diag-code-box">
+                    <pre className="diag-code-pre">
+                      <code>{domSnapshot}</code>
+                    </pre>
+                  </div>
                 </section>
               )}
 

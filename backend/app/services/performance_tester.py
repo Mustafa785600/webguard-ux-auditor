@@ -154,6 +154,9 @@ class PerformanceBenchmarkEngine:
                         "BDDK ve ödeme sistemleri yanıt süresi SLA taahhütlerinin ihlaline yol açar."
                     ),
                     evidence={
+                        "checked_url": target_url,
+                        "concurrency": self.concurrency,
+                        "total_requests": n,
                         "p50_ms": p50,
                         "p90_ms": p90,
                         "p95_ms": p95,
@@ -162,12 +165,13 @@ class PerformanceBenchmarkEngine:
                         "success_rate_pct": success_rate,
                         "throughput_req_sec": throughput,
                     },
+                    page_url=target_url,
                     rca_category=RCACategory.ENV_ISSUE,
                     team_assignment="DevOps & Sistem Yöneticisi (Infra/SecOps)",
                     root_cause_hypothesis="Web sunucusu veya veritabanı sorgu katmanında yetersiz kaynak ya da önbellek eksikliği yüksek gecikmeye neden oluyor.",
                     reproduction_steps=[
-                        f"{self.concurrency} eş zamanlı istemci ile toplam {n} istek gönderildi.",
-                        f"Gözlemlenen P95 gecikmesi: {p95:.1f}ms, P99: {p99:.1f}ms.",
+                        f"{target_url} adresine {self.concurrency} eş zamanlı istemci ile toplam {n} istek gönderildi.",
+                        f"Gözlemlenen P95 gecikmesi: {p95:.1f}ms, P99: {p99:.1f}ms (SLA hedefi: < 500ms).",
                     ],
                     code_example=(
                         "# Nginx FastCGI / Proxy Cache Örneği\n"
@@ -184,6 +188,8 @@ class PerformanceBenchmarkEngine:
 
         if success_rate < 85.0:
             error_codes = {c: cnt for c, cnt in status_codes.items() if c >= 400}
+            waf_blocked_only = bool(error_codes) and all(c in (401, 403, 429) for c in error_codes)
+            code_summary = ", ".join(f"{cnt}x HTTP {code}" for code, cnt in error_codes.items()) or "Zaman aşımı / bağlantı hatası"
             findings.append(
                 Finding(
                     id="PERF_CONCURRENT_STRESS_FAILURE",
@@ -192,17 +198,34 @@ class PerformanceBenchmarkEngine:
                     title="Eşzamanlı Yük Altında Başarısız İstekler",
                     description=(
                         f"Hafif eşzamanlı yük altında ({self.concurrency} eşzamanlı istek), isteklerin %{100 - success_rate:.1f}'i "
-                        f"başarısız oldu veya zaman aşımına uğradı."
+                        f"başarısız oldu ({code_summary})."
                     ),
                     remediation=(
-                        "Web sunucusunun bağlantı havuzunu (worker_processes, worker_connections) artırın ve "
-                        "ani yük dalgalanmalarına karşı rate-limiting (leaky bucket) ve auto-scaling yapılandırın."
+                        "Sunucu kaynaklı 5xx hatalarında worker havuzunu (worker_processes, worker_connections) artırın; "
+                        "403/429 hatalarında ise meşru test ve API trafiği için WAF / rate-limit istisna kurallarını gözden geçirin."
                     ),
-                    risk_impact="Kullanıcı trafiği aniden arttığında sistem yanıt veremez hale gelir ve 502/504 veya 500 hataları üretir.",
-                    evidence={"status_codes": error_codes, "success_rate_pct": success_rate},
+                    risk_impact=(
+                        "Kullanıcı veya API trafiği eşzamanlı arttığında istekler engellenebilir (403/429) veya sunucu yanıt veremez hale gelebilir (502/504)."
+                    ),
+                    evidence={
+                        "checked_url": target_url,
+                        "concurrency": self.concurrency,
+                        "total_requests": n,
+                        "status_codes": error_codes,
+                        "success_rate_pct": success_rate,
+                    },
+                    page_url=target_url,
+                    reproduction_steps=[
+                        f"{target_url} adresine aynı anda {self.concurrency} paralel istemci ile toplam {n} HTTP GET isteği gönderildi.",
+                        f"Dönen hatalı durum dağılımı: {code_summary} (Başarı oranı: %{success_rate:.1f}).",
+                    ],
                     rca_category=RCACategory.ENV_ISSUE,
                     team_assignment="DevOps & Sistem Yöneticisi (Infra/SecOps)",
-                    root_cause_hypothesis="Sunucu worker havuzu veya reverse proxy eşzamanlı bağlantı sınırına ulaşıyor.",
+                    root_cause_hypothesis=(
+                        "Hedef önündeki WAF, bot koruması veya rate-limiter eşzamanlı istekleri 403/429 ile reddediyor (sunucu çökmesi değil, erişim/oran kısıtlaması)."
+                        if waf_blocked_only
+                        else "Sunucu worker havuzu veya reverse proxy eşzamanlı bağlantı sınırına ulaşıyor."
+                    ),
                 )
             )
 
@@ -216,6 +239,15 @@ class PerformanceBenchmarkEngine:
                     description="Sunucu yanıtlarında Gzip veya Brotli içerik sıkıştırması (Content-Encoding) etkinleştirilmemiş.",
                     remediation="Nginx, Apache veya CDN seviyesinde Gzip/Brotli sıkıştırmasını etkinleştirerek aktarılan bayt boyutunu %70'e kadar azaltın.",
                     risk_impact="Sıkıştırılmamış metin ve JSON yanıtları bant genişliğini tüketir ve mobil cihazlarda sayfa yükleme süresini uzatır.",
+                    evidence={
+                        "checked_url": target_url,
+                        "content_encoding": "yok",
+                    },
+                    page_url=target_url,
+                    reproduction_steps=[
+                        f"{target_url} adresine sıkıştırma destekli HTTP GET isteği gönderildi.",
+                        "Yanıt başlıklarında 'Content-Encoding: gzip' veya 'br' değeri bulunamadı.",
+                    ],
                     rca_category=RCACategory.ENV_ISSUE,
                     team_assignment="DevOps & Sistem Yöneticisi (Infra/SecOps)",
                     code_example=(

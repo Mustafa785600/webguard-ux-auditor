@@ -16,7 +16,9 @@ class SecurityHeadersScanner(BaseScanner):
                     severity=Severity.HIGH,
                     title="Target Unreachable",
                     description=f"Failed to establish HTTP connection: {str(exc)}",
-                    remediation="Ensure the target server is online and reachable over standard HTTP/HTTPS ports."
+                    remediation="Ensure the target server is online and reachable over standard HTTP/HTTPS ports.",
+                    page_url=target_url,
+                    evidence={"checked_url": target_url, "error": str(exc)},
                 )
             )
             return findings
@@ -264,5 +266,36 @@ class SecurityHeadersScanner(BaseScanner):
                         problematic_code=f"Set-Cookie: {cookie_name}=***; (Deficiencies: {', '.join(issues)})"
                     )
                 )
+
+        checked_url = str(getattr(response, "url", None) or target_url)
+        http_status = getattr(response, "status_code", 200)
+        present_sec_headers = [
+            h for h in (
+                "strict-transport-security",
+                "content-security-policy",
+                "x-frame-options",
+                "x-content-type-options",
+                "referrer-policy",
+                "permissions-policy",
+                "cross-origin-opener-policy",
+            )
+            if h in headers
+        ]
+        for f in findings:
+            if not f.page_url:
+                f.page_url = checked_url
+            merged_evidence = {
+                "checked_url": checked_url,
+                "http_status": http_status,
+                "present_security_headers": present_sec_headers,
+            }
+            if f.evidence:
+                merged_evidence.update(f.evidence)
+            f.evidence = merged_evidence
+            if not f.reproduction_steps:
+                f.reproduction_steps = [
+                    f"Hedef adrese HTTP GET isteği gönderildi: {checked_url} (Durum: HTTP {http_status}).",
+                    f"Dönen HTTP yanıt başlıkları denetlendi; [{f.id}] kuralı için gereken güvenlik başlığı/ayarı tespit edilemedi.",
+                ]
 
         return findings
