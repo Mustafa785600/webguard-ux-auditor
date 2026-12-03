@@ -137,6 +137,25 @@ class SecurityHeadersScanner(BaseScanner):
                 )
             )
 
+        # Cross-Origin-Opener-Policy (COOP) Check
+        coop = headers.get("cross-origin-opener-policy", "").lower().strip()
+        if not coop:
+            findings.append(
+                Finding(
+                    id="SEC_COOP_MISSING",
+                    category=Category.SECURITY,
+                    severity=Severity.LOW,
+                    title="Missing Cross-Origin-Opener-Policy (COOP)",
+                    description="The server does not set a Cross-Origin-Opener-Policy header to isolate browsing context groups.",
+                    remediation="Add 'Cross-Origin-Opener-Policy: same-origin' (or 'same-origin-allow-popups' when OAuth popups are needed).",
+                    risk_impact="Without COOP isolation, cross-origin popups or tabs opened via target='_blank' share process context, increasing Spectre side-channel and window.opener abuse surface.",
+                    code_example="add_header Cross-Origin-Opener-Policy \"same-origin\" always;",
+                    target_location="nginx.conf (server block)",
+                    problematic_code="# Missing Cross-Origin-Opener-Policy header",
+                    compliance_standard="OWASP ASVS v4.0",
+                )
+            )
+
         server_header = headers.get("server") or headers.get("x-powered-by")
         if server_header:
             findings.append(

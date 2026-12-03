@@ -2,7 +2,7 @@ import asyncio
 from typing import List, Tuple
 from urllib.parse import urljoin
 import httpx
-from app.models.schema import Finding, Category, Severity
+from app.models.schema import Finding, Category, Severity, RCACategory
 from app.scanners.base import BaseScanner
 
 SENSITIVE_TARGETS = [
@@ -151,6 +151,11 @@ class ExposureScanner(BaseScanner):
         if robots_finding:
             findings.append(robots_finding)
 
+        # 3. Check RFC 9116 security.txt positive disclosure standard
+        sec_txt_finding = await self._check_security_txt(target_url, client)
+        if sec_txt_finding:
+            findings.append(sec_txt_finding)
+
         return findings
 
     async def _check_file_target(self, base_url: str, target_spec: dict, client: httpx.AsyncClient) -> Finding | None:
@@ -187,6 +192,27 @@ class ExposureScanner(BaseScanner):
             pass
         return None
 
+    async def _check_security_txt(self, base_url: str, client: httpx.AsyncClient) -> Finding | None:
+        sec_url = urljoin(base_url, "/.well-known/security.txt")
+        try:
+            resp = await client.get(sec_url, timeout=4.0)
+            if resp.status_code == 200 and "contact:" in resp.text.lower():
+                return Finding(
+                    id="SEC_SECURITY_TXT_VERIFIED",
+                    category=Category.SECURITY,
+                    severity=Severity.INFO,
+                    rca_category=RCACategory.EXPECTED_BEHAVIOR,
+                    compliance_standard="RFC 9116",
+                    title="RFC 9116 Security Disclosure Policy Verified",
+                    description="Target publishes a valid /.well-known/security.txt policy for coordinated vulnerability disclosure.",
+                    remediation="Keep expiration and security contact metadata updated annually.",
+                    evidence={"url": sec_url},
+                    target_location="/.well-known/security.txt",
+                )
+        except Exception:
+            pass
+        return None
+
     async def _check_robots_txt(self, base_url: str, client: httpx.AsyncClient) -> Finding | None:
         robots_url = urljoin(base_url, "/robots.txt")
         try:
@@ -216,6 +242,27 @@ class ExposureScanner(BaseScanner):
                         line_number=leaked_entries[0][1],
                         problematic_code="\n".join([f"Disallow: {e[0]}" for e in leaked_entries[:3]])
                     )
+        except Exception:
+            pass
+        return None
+
+    async def _check_security_txt(self, base_url: str, client: httpx.AsyncClient) -> Finding | None:
+        sec_url = urljoin(base_url, "/.well-known/security.txt")
+        try:
+            resp = await client.get(sec_url, timeout=4.0)
+            if resp.status_code == 200 and "contact:" in resp.text.lower():
+                return Finding(
+                    id="SEC_SECURITY_TXT_VERIFIED",
+                    category=Category.SECURITY,
+                    severity=Severity.INFO,
+                    rca_category=RCACategory.EXPECTED_BEHAVIOR,
+                    compliance_standard="RFC 9116",
+                    title="RFC 9116 Security Disclosure Policy Verified",
+                    description="Target publishes a valid /.well-known/security.txt policy for coordinated vulnerability disclosure.",
+                    remediation="Keep expiration and security contact metadata updated annually.",
+                    evidence={"url": sec_url},
+                    target_location="/.well-known/security.txt",
+                )
         except Exception:
             pass
         return None

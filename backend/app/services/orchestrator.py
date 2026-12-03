@@ -19,7 +19,7 @@ from app.scanners.ux.basic_ux import BasicUXScanner
 from app.scanners.ux.links import BrokenLinksScanner
 from app.scanners.ux.forms_a11y import FormsA11yScanner
 from app.scanners.ux.playwright_qa import PlaywrightQAScanner
-from app.services.scorer import calculate_category_score
+from app.services.scorer import compute_composite_scores
 from app.services.prd_agent import analyze_prd_and_generate_tests
 from app.services.crawler import AutonomousCrawler
 from app.services.notifier import dispatch_webhook
@@ -438,22 +438,6 @@ async def execute_scan(
             import logging
             logging.error(f"[Crawler Error] Failed to crawl {sanitized_url}: {exc}", exc_info=True)
 
-    security_score = calculate_category_score(all_findings, Category.SECURITY)
-    ux_score = calculate_category_score(all_findings, Category.UX)
-
-    # Sektörel Uyumluluk Skoru Hesabı
-    comp_findings = [f for f in all_findings if f.compliance_standard]
-    comp_deduction = 0
-    for f in comp_findings:
-        if f.severity == Severity.CRITICAL:
-            comp_deduction += 25
-        elif f.severity == Severity.HIGH:
-            comp_deduction += 15
-        elif f.severity == Severity.MEDIUM:
-            comp_deduction += 8
-        elif f.severity == Severity.LOW:
-            comp_deduction += 3
-    compliance_score = max(0, 100 - comp_deduction)
     detected_sector = compliance_scanner.detected_sector or SectorType.GENERAL
 
     # BDDK ve Finansal Mevzuat Skoru Hesabı
@@ -482,9 +466,39 @@ async def execute_scan(
         k = f.rca_category.value if hasattr(f.rca_category, "value") else str(f.rca_category)
         rca_counts[k] = rca_counts.get(k, 0) + 1
 
-    # TestSuite Resilience & Flakiness Resistance Calculation
-    fragile_findings = [f for f in all_findings if f.rca_category == RCACategory.TEST_FRAGILITY]
-    resilience_score = max(55, 100 - (len(fragile_findings) * 6))
+    persona_report = getattr(qa_scanner, "persona_audit_report", None)
+    bot_shield_blocked = bool(
+        ethical_sec_report
+        and ethical_sec_report.bot_shield_detected
+        and not authorized_audit_active
+    )
+
+    # ── Bütünsel Ağırlıklı 4-KPI Skorlama Motoru ──
+    composite_scores = compute_composite_scores(
+        findings=all_findings,
+        detected_sector=detected_sector,
+        perf_metrics=perf_metrics,
+        waf_report=waf_report,
+        chaos_report=chaos_report,
+        rate_limit_report=rate_limit_report,
+        multi_viewport_report=multi_viewport_report,
+        api_contract_report=api_contract_report,
+        dast_report=dast_report,
+        session_replay=session_replay_report,
+        db_leak_report=db_leak_report,
+        l10n_report=l10n_report,
+        memory_report=memory_report,
+        third_party_report=third_party_report,
+        tls_report=tls_report,
+        seo_report=seo_report,
+        persona_report=persona_report,
+        ethical_report=ethical_sec_report,
+        bot_shield_blocked=bot_shield_blocked,
+    )
+    security_score = composite_scores["security_score"]
+    ux_score = composite_scores["ux_score"]
+    compliance_score = composite_scores["compliance_score"]
+    resilience_score = composite_scores["resilience_score"]
 
     codebase_report = None
     try:

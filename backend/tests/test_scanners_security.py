@@ -244,3 +244,29 @@ def test_technology_vulnerability_checks():
     assert bootstrap_rule["vulnerable_check"]("3.3.7") is True
     assert bootstrap_rule["vulnerable_check"]("4.3.1") is True
     assert bootstrap_rule["vulnerable_check"]("5.2.0") is False
+
+
+@pytest.mark.asyncio
+async def test_coop_header_and_security_txt_checks(mock_client_factory):
+    scanner = SecurityHeadersScanner()
+    client_no_coop = mock_client_factory(default=MockResponse(200, "<html></html>", {}))
+    findings_missing = await scanner.scan("https://example.com", client_no_coop)
+    assert any(f.id == "SEC_COOP_MISSING" for f in findings_missing)
+
+    client_with_coop = mock_client_factory(
+        default=MockResponse(200, "<html></html>", {"Cross-Origin-Opener-Policy": "same-origin"})
+    )
+    findings_present = await scanner.scan("https://example.com", client_with_coop)
+    assert not any(f.id == "SEC_COOP_MISSING" for f in findings_present)
+
+    exp_scanner = ExposureScanner()
+    exp_client = mock_client_factory(
+        responses={
+            "https://example.com/.well-known/security.txt": MockResponse(
+                200, "Contact: mailto:security@example.com\nExpires: 2027-01-01T00:00:00Z", {"Content-Type": "text/plain"}
+            )
+        },
+        default=MockResponse(404, "Not Found", {})
+    )
+    exp_findings = await exp_scanner.scan("https://example.com", exp_client)
+    assert any(f.id == "SEC_SECURITY_TXT_VERIFIED" for f in exp_findings)
