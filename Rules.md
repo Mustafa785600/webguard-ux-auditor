@@ -1,6 +1,6 @@
 # 🛡️ WebGuard V2.0 Enterprise — AI System Directives & Engineering Rules
 
-> **Purpose:** This document serves as the permanent system blueprint and operational contract for Antigravity (and all AI developer agents) working on the WebGuard repository. All code generation, refactoring, and architectural expansions must strictly adhere to the standards outlined herein.
+> **Purpose:** This document serves as the human-readable architectural blueprint for the WebGuard repository. Always-on AI directives loaded automatically every session live in [`AGENTS.md`](AGENTS.md) and [`.agents/skills/security-audit/SKILL.md`](.agents/skills/security-audit/SKILL.md); keep both synchronized with this blueprint.
 
 ---
 
@@ -95,18 +95,18 @@ flowchart LR
 ```
 
 1. **Architectural Planning First:**
-   - Before writing code for multi-file features, outline the plan (models, services, UI components) to preserve code integrity and prevent regressions across the 22 existing modules.
+   - Before writing code for multi-file features, outline the plan (models, services, UI components) to preserve code integrity and prevent regressions across existing modules (`PROJECT_FEATURE_REGISTRY.md`).
 2. **Targeted, Atomic Edits:**
    - Modify only the required functions and blocks. Do not rewrite or overwrite entire working files indiscriminately.
 3. **Companion Test Suite (TDD):**
    - For every new backend service or algorithm, write matching unit tests under `backend/tests/test_*.py`. Verify mocking for external network calls so tests run reliably in offline environments.
 4. **Mandatory Build Verification:**
-   - Always run the test suite and verify the frontend build:
-     - Backend: `$env:PYTHONPATH='backend'; backend\.venv\Scripts\pytest.exe backend/tests/`
-     - Frontend: `npm run build --prefix frontend`
+   - Always run relevant mocked unit tests and verify the frontend TypeScript/production build:
+     - Backend: `.\backend\.venv\Scripts\python.exe -m pytest backend/tests/ -v` (or targeted offline test suites when network is restricted)
+     - Frontend: `npx tsc --noEmit`, `npx eslint`, and `npm run build --prefix frontend`
    - Fix all compiler or test errors before concluding the turn.
 5. **Clean Git Hygiene:**
-   - Stage changes cleanly with `git add .`, write a concise conventional commit message (`feat: ...`, `fix: ...`), and push to `origin/main`.
+   - Stage only relevant changed files, write a concise conventional commit message (`feat: ...`, `fix: ...`), and push to `origin/main` when requested.
 
 ---
 
@@ -126,8 +126,9 @@ flowchart LR
 | **Browser Engine** | Playwright (Headless Chromium) | Async API | `backend/app/scanners/ux/playwright_qa.py` |
 | **Data Validation** | Pydantic v2 | Strict Schema | `backend/app/models/schema.py` |
 | **HTTP Client** | HTTPX | AsyncClient | `backend/app/services/` |
-| **Frontend Framework**| Next.js App Router | Next 16 / React 19 | `frontend/app/` |
+| **Frontend Framework**| Next.js App Router | Next 16.4.2 / React 19 | `frontend/app/` |
 | **Styling** | Pure CSS (Glassmorphism) | Zero Tailwind | `frontend/app/globals.css` |
 | **Type Definitions** | TypeScript | Strict Mode | `frontend/types/scan.ts` |
-| **Test Runner** | Pytest / Pytest-Asyncio | 9.x | `backend/tests/` |
+| **Containerization** | Docker (Python 3.12 + Chromium) | Render / Cloud Ready | `backend/Dockerfile` |
+| **Test Runner** | Pytest / Pytest-Asyncio | 9.x (39 files / 191 tests) | `backend/tests/` |
 | **Network Endpoints** | REST & WebSockets | Port 8000 (API) / 3000 (UI) | `/api/v1/scan`, `/api/v1/ws/screencast` |

@@ -1,55 +1,65 @@
-# 🛡️ WebGuard & UX Auditor
+# 🛡️ WebGuard V2.0 Enterprise — Autonomous Security, Performance & UX Auditor
 
-Modern, kapsamlı ve yapay zeka destekli web sitesi güvenlik ve kullanıcı deneyimi (UX) denetim platformu.
-
-Web sitelerini tek tıkla analiz eder; HTTP güvenlik başlıklarını, SSL/TLS sertifikalarını, ifşa olmuş hassas dosyaları, teknoloji yığınını, link sağlığını ve WCAG 2.1 erişilebilirlik standartlarını denetleyerek kurumsal seviyede puanlama ve çözüm rehberi üretir.
+Modern web uygulamalarını **tek tıkla** güvenlik, uyumluluk, performans, mimari ve kullanıcı deneyimi (UX) açısından uçtan uca denetleyen otonom kalite ve siber dayanıklılık platformu.
 
 ---
 
-## 🚀 Temel Özellikler
+## 🚀 Öne Çıkan Yetenekler
 
-- **🔒 Security Headers Scanner:** HSTS, CSP, X-Frame-Options, MIME Sniffing, Server Bilgi Sızıntısı ve Güvenli Çerez (Secure/HttpOnly) denetimi.
-- **📜 SSL/TLS Certificate Scanner:** Sertifika geçerlilik süresi, veren kurum (CA), TLS 1.2/1.3 protokol güvenliği ve süresi dolan sertifika ikazları.
-- **🕵️ Sensitive File & Exposure Scanner:** İnternete açık unutulmuş `/.env`, `/.git/HEAD`, `robots.txt` hassas dizinleri ve swagger/openapi şemalarının tespiti.
-- **⚙️ Tech Stack & Fingerprinting:** Web sunucusu, CMS ve frontend kütüphanelerinin tespiti.
-- **🔗 UX & Link Sağlığı:** Kırık linkler (404/500), yüklenemeyen kritik kaynaklar ve `target="_blank"` linklerde `rel="noopener noreferrer"` kontrolü.
-- **♿ Forms & A11y Scanner (WCAG 2.1):** Form aksiyonları, eksik `<label>` etiketleri, boş butonlar, `autocomplete` belirteçleri ve şifre güvenliği kontrolü.
-- **📍 Sorun Konumu ve Satır Numarası:** Hatalı HTML etiketlerinin kaynak koddaki tam satır numarasını ve mevcut hatalı kod parçacığını gösterir.
-- **🛠️ Nasıl Düzeltilir & Çözüm Kodları:** Her bulgu için doğrudan kopyalanabilir Nginx, Apache ve HTML çözüm şablonları.
-- **📊 Canlı Dashboard & Rapor Dışa Aktarma:** Güvenlik ve UX puanları, filtreleme (Critical/High/Medium/Low) ve JSON rapor çıktısı.
+- **🛡️ Güvenlik, DAST & Etik Siber Dayanıklılık:**
+  - HTTP Güvenlik Başlıkları (HSTS, CSP, COOP, X-Frame-Options, Referrer/Permissions-Policy), güvenli çerezler (`Secure`/`HttpOnly`/`SameSite`) ve `/.well-known/security.txt` doğrulaması.
+  - Magic-Byte içerik doğrulamalı hassas dosya/dizin taraması (`/.env`, `/.git/HEAD`, `dump.sql`, `swagger.json`), WAF parmak izi (`waf_leakage_prober.py`), DAST zararsız exploit kanaryaları (`XSS`, `CORS`, `Open Redirect`, `SSRF`), Hız Sınırı (`RateLimitingAuditor`), Veritabanı/SQL hata sızıntısı (`DatabaseLeakSlowQueryProber`), 3. Taraf Script/SRI/CSP Sandbox (`ThirdPartySecurityAuditor`) ve TLS/SSL kriptografi denetimi (`TLSCryptoAuditor`).
+  - **Etik Siber Dayanıklılık & Kurumsal Yetkili Denetim (`X-Audit-Token`):** WAF/Bot-Shield savunmalarını (Fortress Tier) ölçer ve yetkili test anahtarıyla iç sayfaların derin denetimine olanak tanır.
+- **⚡ Performans, Kaos & Dayanıklılık:**
+  - Core Web Vitals SLA ölçümü, eşzamanlı stres testi (`PerformanceBenchmarkEngine`), SPA bellek/DOM sızıntı profili (`MemoryLeakProfilerEngine`), kaos hata enjeksiyonu (`ChaosFaultInjectionEngine`) ve çoklu cihaz duyarlılık denetimi (`ResponsiveLayoutAuditor`).
+- **🎭 Otonom Persona, Canlı Akış & UX / SEO Zekası:**
+  - Playwright Headless Chromium ile 4 kullanıcı personası (Shopper, Rage Tester, Accessibility, Explorer), KVKK/GDPR çerez yönetimi, insan kaydırma simülasyonu, çok sayfalı BFS gezgin (`AutonomousCrawler`), oturum/ısı haritası (`SessionHeatmapEngine`), çok dilli i18n/RTL denetimi (`LocalizationI18nAuditor`) ve Schema.org/OpenGraph SEO doğrulaması (`SEOStructuredDataAuditor`).
+  - **Canlı Tarama & Action HUD:** Proxy `Gerçek Sayfa` önizlemesi, CDP `Chromium Ekranı` JPEG kare akışı ve duraklatılabilir/başa sarılabilir etkileşim zaman çizelgesi.
+- **🧠 Mimari, Test Zekası & Olay Yönetimi:**
+  - Python & TypeScript AST kod tabanı ve Blast Radius analizi (`CodebaseIntelligenceEngine`), OpenAPI sözleşme sapması (`APIContractDriftAuditor`), AI Self-Healing seçici onarımı (`self_healing.py`), PRD'den Playwright `.spec.ts` ve RTM üreten PRD Zekası (`prd_agent.py`), 4'lü ağırlıklı bileşik KPI skorlama (`scorer.py`) ve Slack/Teams/Discord/Jira/SIEM olay köprüsü (`IncidentDispatcherHub`).
+- **📋 Kanıt Odaklı Teşhis & Yönetici Raporları:**
+  - *Özet & Nasıl Düzeltilir*, *Kanıt & Doğrulama* (gerçek ölçüm verileri + kod farkı) ve *Görsel Karşılaştırma* sunan `DiagnosticBundleModal`, 27 maddelik `GeneralControlModal`, `ExecutiveDeckModal` ve yazdırılabilir PDF `AuditReportModal`.
 
 ---
 
 ## 🏗️ Proje Mimarisi
 
-```
+```text
 EyupHocaOdev/
-├── backend/                   # FastAPI REST API & Tarayıcı Motorları
+├── backend/
 │   ├── app/
-│   │   ├── api/routes.py      # Scan & Health Endpoint'leri
-│   │   ├── core/              # Ayarlar ve yapılandırmalar
-│   │   ├── models/schema.py   # Pydantic veri modelleri (Finding, ScanResult)
-│   │   ├── scanners/          # 6 Bağımsız Tarayıcı Modülü
-│   │   │   ├── security/      # Headers, SSL/TLS, Exposure, Tech
-│   │   │   └── ux/            # Forms & A11y, Links, Basic UX
-│   │   └── services/          # Scorer & Orchestrator Servisleri
-│   ├── tests/                 # 29 Pytest Birim ve Entegrasyon Testi
+│   │   ├── api/routes.py               # REST, Proxy Viewport & WebSocket Screencast API
+│   │   ├── core/                       # Ayarlar ve SSRF / URL güvenlik doğrulayıcıları
+│   │   ├── models/schema.py            # Pydantic v2 veri modelleri (Finding, ScanResult vb.)
+│   │   ├── scanners/
+│   │   │   ├── security/               # headers, ssl_tls, exposure, error_handling, technologies, compliance
+│   │   │   └── ux/                     # basic_ux, forms_a11y, links, playwright_qa
+│   │   └── services/                   # 30 uzman servis (orchestrator, scorer, crawler, prd_agent, WAF/DAST/Chaos vb.)
+│   ├── tests/                          # 39 test dosyası, 191 pytest testi
+│   ├── Dockerfile                      # Python 3.12 + Playwright Chromium container tanımı
 │   └── requirements.txt
 │
-└── frontend/                  # Next.js 16 (Turbopack) & TypeScript Arayüzü
-    ├── app/
-    │   ├── ScanDashboard.tsx  # Ana tarama ve sonuç dashboard'u
-    │   ├── FindingCard.tsx    # Risk, Konum, Satır ve Çözüm Kod Kartı
-    │   ├── ScoreCard.tsx      # Dinamik Güvenlik ve UX Skor Kartları
-    │   └── globals.css        # Modern, karanlık tema & cam efektli tasarım
-    └── types/scan.ts          # TypeScript arayüz tanımları
+└── frontend/
+    ├── app/                            # Next.js 16 App Router & 33 TypeScript bileşeni (5-Hub Cockpit)
+    │   ├── ScanDashboard.tsx           # Ana kokpit, tarama başlatıcı, 4 KPI skoru & filtreleme
+    │   ├── LiveScreencastPanel.tsx     # Canlı tarama önizlemesi & CDP/HUD zaman çizelgesi
+    │   ├── DiagnosticBundleModal.tsx   # Kanıt odaklı teşhis, RCA, çözüm farkı & IDE/Jira export
+    │   └── globals.css                 # Saf scoped CSS cam-efektli koyu tema (Zero Tailwind)
+    ├── lib/                            # API istemcisi ve TR/EN i18n sözlüğü
+    └── types/scan.ts                   # Backend Pydantic modelleriyle birebir TypeScript arayüzleri
 ```
 
 ---
 
 ## ⚡ Kurulum ve Çalıştırma
 
-### 1. Backend (FastAPI)
+### Tek Tıkla Başlatma (Windows)
+```bat
+start.bat
+```
+Backend'i `http://localhost:8000` ve frontend'i `http://localhost:3000` üzerinde başlatır (`stop.bat` ile durdurulur).
+
+### 1. Backend (FastAPI + Playwright)
 ```bash
 cd backend
 python -m venv .venv
@@ -58,27 +68,35 @@ python -m venv .venv
 # Mac/Linux:
 source .venv/bin/activate
 
-pip install -r requirements.txt pytest pytest-asyncio
+pip install -r requirements.txt
+python -m playwright install chromium
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
-- API Dokümantasyonu (Swagger): [http://127.0.0.1:8000/api/v1/docs](http://127.0.0.1:8000/api/v1/docs)
+- API Dokümantasyonu (Swagger): `http://127.0.0.1:8000/api/v1/docs`
 
-### 2. Frontend (Next.js)
+### 2. Frontend (Next.js 16 Turbopack)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-- Kullanıcı Arayüzü: [http://localhost:3000](http://localhost:3000)
+- Kullanıcı Arayüzü: `http://localhost:3000`
 
-### 3. Testleri Çalıştırma
+### 3. Doğrulama & Testler
 ```bash
-cd backend
-pytest -v
-# 29/29 Test Başarıyla Geçer
+# Backend testleri (39 dosya / 191 test)
+.\backend\.venv\Scripts\python.exe -m pytest backend/tests/ -v
+
+# Frontend TypeScript & Production Build
+cd frontend
+npx tsc --noEmit
+npm run build
 ```
 
 ---
 
-## 📄 Lisans
-Bu proje eğitim ve araştırma amaçlı geliştirilmiştir.
+## 📄 Ek Dokümantasyon
+- Mühendislik sözleşmesi ve kodlama kuralları: [`Rules.md`](Rules.md)
+- Güncel modül envanteri: [`PROJECT_FEATURE_REGISTRY.md`](PROJECT_FEATURE_REGISTRY.md)
+- Teknik devir özeti: [`HANDOVER.md`](HANDOVER.md)
+- PRD Zekası kullanım rehberi: [`PRD_ZEKASI_REHBERI.md`](PRD_ZEKASI_REHBERI.md)

@@ -1,128 +1,59 @@
-# 📜 WebGuard - Proje Ana Özellik Kütüğü & Envanteri (Master Feature Registry)
+# 📜 WebGuard — Proje Ana Özellik Kütüğü & Envanteri (Master Feature Registry)
 
-> **Gizlilik ve Kullanım Notu:** Bu dosya proje kök dizininde yer alan ve yalnızca kullanıcı ile yapay zeka asistanının (Antigravity) erişimine açık olan özel bir bellek ve takip kütüğüdür. Sitede veya son kullanıcı arayüzünde yayınlanmaz. Her yeni özellik ekleme, refactoring veya güncelleme işleminde bu kütük güncellenerek hafıza kaybı ve halüsinasyon riski sıfıra indirilir.
+> **Gizlilik ve Kullanım Notu:** Bu dosya proje kök dizininde yer alan ve yalnızca kullanıcı ile yapay zeka asistanının (Antigravity) erişimine açık olan özel bir envanter kütüğüdür. Tüm dosya yolları, semboller ve test sayıları kod tabanındaki gerçek durumla senkronize tutulur.
 
 ---
 
-## 📌 Master Mimari ve Modül Matrisi (21/21 Tamamlandı)
+## 📌 Master Mimari ve Modül Matrisi (27 Çekirdek Modül & Altyapı Katmanı)
 
-| # | Modül Adı | Kategori | Backend Servisi / Motor | Frontend Arayüzü | Birim Test Dosyası | Kurumsal Standart & Uyum |
+| # | Modül Adı | Kategori | Backend Servisi / Tarayıcı | Frontend Arayüzü | Birim Test Dosyası | Kurumsal Standart & Kapsam |
 |---|---|---|---|---|---|---|
-| **1** | Kod Tabanı & Mimari Zeka | Mimari / Statik Analiz | `backend/app/services/codebase_intelligence.py` | `frontend/app/CodebaseIntelligenceView.tsx` | Entegre AST Motoru | Clean Architecture, AST Graph |
-| **2** | Core Web Vitals & Performans | Performans / SLA | `backend/app/services/performance_tester.py` | `frontend/app/PerformanceView.tsx` | Entegre SLA Motoru | Google Web Vitals (LCP/FCP/CLS), BDDK SLA |
+| **1** | Kod Tabanı & Mimari Zeka | Mimari / Statik Analiz | `backend/app/services/codebase_intelligence.py` | `frontend/app/CodebaseIntelligenceView.tsx` | `test_codebase_intelligence.py` (2 test) | Clean Architecture, AST & Blast Radius |
+| **2** | Core Web Vitals & Performans SLA | Performans / SLA | `backend/app/services/performance_tester.py` | `frontend/app/PerformanceView.tsx` | `test_performance_and_bddk.py` (7 test), `test_performance_vitals.py` (1 test) | Google Web Vitals (LCP/FCP/CLS), BDDK SLA |
 | **3** | WAF & Hata Sızıntısı Direnci | Güvenlik / Dayanıklılık | `backend/app/services/waf_leakage_prober.py` | `frontend/app/WAFResilienceView.tsx` | `test_waf_leakage_prober.py` (3 test) | OWASP A05:2021, WAF Parmak İzi |
-| **4** | Kaos Mühendisliği & Ağ Hata Enjeksiyonu | Güvenilirlik / Kaos | `backend/app/services/chaos_engine.py` | `frontend/app/ChaosEngineeringView.tsx` | `test_chaos_engine.py` (4 test) | Netflix Chaos Monkey, WSOD Tespiti |
+| **4** | Kaos Mühendisliği & Ağ Hata Enjeksiyonu | Güvenilirlik / Kaos | `backend/app/services/chaos_engine.py` | `frontend/app/ChaosEngineeringView.tsx` | `test_chaos_engine.py` (4 test) | Chaos Fault Injection, WSOD Tespiti |
 | **5** | Hız Sınırı & Kaba Kuvvet Direnci | Güvenlik / API | `backend/app/services/rate_limit_auditor.py` | `frontend/app/RateLimitResilienceView.tsx` | `test_rate_limit_auditor.py` (3 test) | OWASP API4:2023, BDDK Madde 34, PCI-DSS |
-| **6** | Çoklu Cihaz & Duyarlı Tasarım | UX / A11y / Responsive | `backend/app/services/responsive_auditor.py` | `frontend/app/MultiViewportView.tsx` | `test_responsive_auditor.py` (5 test) | WCAG 2.5.5, Apple HIG, Mobil/Tablet/Desktop |
-| **7** | API Sözleşme & Şema Sapması | API / Kalite | `backend/app/services/api_contract_auditor.py` | `frontend/app/APIContractDriftView.tsx` | `test_api_contract_auditor.py` (5 test) | OpenAPI 3.0/3.1, OWASP API8/API9, JSON Schema |
+| **6** | Çoklu Cihaz & Duyarlı Tasarım | UX / A11y / Responsive | `backend/app/services/responsive_auditor.py` | `frontend/app/MultiViewportView.tsx` | `test_responsive_auditor.py` (5 test) | WCAG 2.5.5, Mobil/Tablet/Desktop |
+| **7** | API Sözleşme & Şema Sapması | API / Kalite | `backend/app/services/api_contract_auditor.py` | `frontend/app/APIContractDriftView.tsx` | `test_api_contract_auditor.py` (5 test) | OpenAPI 3.0/3.1, OWASP API8/API9, Shadow API |
 | **8** | DAST Güvenlik Açığı Otomatik Doğrulama | Güvenlik / DAST | `backend/app/services/dast_verifier.py` | `frontend/app/DASTVerificationView.tsx` | `test_dast_verifier.py` (5 test) | CWE-79, CWE-200, CWE-942, CWE-601, CWE-918 |
-| **9** | Canlı Yayın & CDP Screencast | Canlı HUD / İzleme | `backend/app/services/live_screencast.py` | `frontend/app/LiveScreencastPanel.tsx` | WebSocket Canlı Hub | Chrome DevTools Protocol (CDP) |
-| **10** | Otonom Auto-Heal & Flaky Test Onarımı | Test Mühendisliği | `backend/app/services/self_healing_engine.py` | `frontend/app/AutoHealView.tsx` | Regex & AST Repair | TestSprite Standardı, Akıllı Lokasyon |
-| **11** | PRD Zekası & Otomatik Senaryo Üretimi | Ürün / QA | `backend/app/services/prd_agent.py` | `frontend/app/PrdIntelligenceCard.tsx` | E2E Spec Generator | LLM Tabanlı Sentetik Senaryo & Spec |
-| **12** | Otonom Tarayıcı & Site Ağacı Grafı | Keşif / Tarama | `backend/app/services/crawler.py` | `frontend/app/CrawlGraphView.tsx` | Breadth-First Crawler | Network / DOM Graph Görselleştirmesi |
-| **13** | 4 Katmanlı Kök Neden Analizi (RCA) | Triyaj / Yönetim | `backend/app/services/scorer.py` | `frontend/app/RcaTriageBar.tsx` | Entegre Triyaj | `REAL_BUG`, `ENV_ISSUE`, `TEST_FRAGILITY`, `EXPECTED` |
-| **14** | Kullanıcı Oturum Kaydı & Isı Haritası | UX / Telemetri | `backend/app/services/session_heatmap_engine.py` | `frontend/app/SessionReplayHeatmapView.tsx` | `test_session_heatmap_engine.py` (4 test) | Hotjar / FullStory, KVKK/GDPR Madde 5 |
+| **9** | Canlı Yayın, Proxy Viewport & CDP Screencast | Canlı HUD / İzleme | `backend/app/services/live_screencast.py` | `frontend/app/LiveScreencastPanel.tsx` | `test_screencast.py` (4 test) | Chrome DevTools Protocol (CDP), WebSocket, JPEG Stream & Chromium Status |
+| **10** | Otonom Auto-Heal & Flaky Test Onarımı | Test Mühendisliği | `backend/app/services/self_healing.py` | `frontend/app/AutoHealView.tsx` | `test_self_healing.py` (4 test) | Role-Based & Semantic Selector Repair |
+| **11** | PRD Zekası & Otomatik Senaryo Üretimi | Ürün / QA | `backend/app/services/prd_agent.py` | `frontend/app/PrdIntelligenceCard.tsx` | `test_prd_agent.py` (5 test) | Gemini LLM + Deterministik Fallback, RTM & `.spec.ts` |
+| **12** | Otonom Tarayıcı & Site Ağacı Grafı | Keşif / Tarama | `backend/app/services/crawler.py` | `frontend/app/CrawlGraphView.tsx` | `test_crawler.py` (4 test) | Breadth-First Crawler, Route Graph |
+| **13** | 4'lü Bileşik KPI Skorlama & RCA Triyajı | Skorlama / Yönetim | `backend/app/services/scorer.py` | `frontend/app/ScoreCard.tsx`, `RcaTriageBar.tsx` | `test_scoring_orchestration.py` (7 test) | Ağırlıklı Güvenlik/UX/Uyumluluk/Dayanıklılık + Tekilleştirme & Hard Caps |
+| **14** | Kullanıcı Oturum Kaydı & Isı Haritası | UX / Telemetri | `backend/app/services/session_heatmap_engine.py` | `frontend/app/SessionReplayHeatmapView.tsx` | `test_session_heatmap_engine.py` (4 test) | Rage/Dead Click, Scroll Waterfall, KVKK/GDPR Maskeleme |
 | **15** | Veritabanı & Yavaş Sorgu Sızıntı Denetimi | Veritabanı / Güvenlik | `backend/app/services/database_leak_prober.py` | `frontend/app/DatabaseSlowQueryView.tsx` | `test_database_leak_prober.py` (4 test) | OWASP A05, CWE-209, CWE-200, N+1 Analizi |
-| **16** | Çok Dilli (i18n) & Lokalizasyon Denetimi | UX / L10n / Erişilebilirlik | `backend/app/services/localization_auditor.py` | `frontend/app/LocalizationAuditView.tsx` | `test_localization_auditor.py` (5 test) | W3C i18n, WCAG 3.1.1, BCP 47, hreflang |
-| **17** | SPA Bellek & DOM Sızıntı Radarı | Performans / Bellek / UX | `backend/app/services/memory_leak_profiler.py` | `frontend/app/MemoryLeakView.tsx` | `test_memory_leak_profiler.py` (5 test) | W3C Memory Spec, Chrome Heap Profiler, Detached DOM |
-| **18** | 3. Taraf Script, İzleyici & CSP Sandbox | Güvenlik / Gizlilik / Tedarik | `backend/app/services/third_party_security_auditor.py` | `frontend/app/ThirdPartySecurityView.tsx` | `test_third_party_security_auditor.py` (5 test) | W3C CSP3, SRI Hash, KVKK Madde 5-7, GDPR Madde 6, PCI-DSS |
-| **19** | SSL/TLS Sertifika & Kriptografi Sağlığı | Kriptografi / Altyapı / Güvenlik | `backend/app/services/tls_crypto_auditor.py` | `frontend/app/TLSCryptoView.tsx` | `test_tls_crypto_auditor.py` (5 test) | PCI-DSS v4.0 Req 4, NIST SP 800-52r2, BDDK Tebliği, RFC 8446 |
-| **20** | Otonom Olay Köprüsü & Webhook Hub | Olay Yönetimi / Entegrasyon | `backend/app/services/incident_dispatcher.py` | `frontend/app/IncidentHubView.tsx` | `test_incident_dispatcher.py` (5 test) | ISO/IEC 27035, NIST SP 800-61, SOC 2 Alerting SLA, Slack/Teams/Discord/Jira/SIEM |
-| **21** | SEO & Sosyal Paylaşım Yapısal Veri | SEO / Veri / Sosyal | `backend/app/services/seo_structured_data_auditor.py` | `frontend/app/SEOStructuredDataView.tsx` | `test_seo_structured_data_auditor.py` (5 test) | Google Search Central Rich Results, Schema.org, Open Graph, Twitter Cards |
+| **16** | Çok Dilli (i18n) & Lokalizasyon Denetimi | UX / L10n / Erişilebilirlik | `backend/app/services/localization_auditor.py` | `frontend/app/LocalizationAuditView.tsx` | `test_localization_auditor.py` (5 test) | W3C i18n, WCAG 3.1.1, BCP 47, hreflang, RTL |
+| **17** | SPA Bellek & DOM Sızıntı Radarı | Performans / Bellek / UX | `backend/app/services/memory_leak_profiler.py` | `frontend/app/MemoryLeakView.tsx` | `test_memory_leak_profiler.py` (5 test) | W3C Memory Spec, Heap Profiler, Detached DOM |
+| **18** | 3. Taraf Script, İzleyici & CSP Sandbox | Güvenlik / Gizlilik / Tedarik | `backend/app/services/third_party_security_auditor.py` | `frontend/app/ThirdPartySecurityView.tsx` | `test_third_party_security_auditor.py` (5 test) | CSP3, SRI Hash, KVKK Madde 5-7, GDPR, PCI-DSS |
+| **19** | SSL/TLS Sertifika & Kriptografi Sağlığı | Kriptografi / Altyapı | `backend/app/services/tls_crypto_auditor.py` | `frontend/app/TLSCryptoView.tsx` | `test_tls_crypto_auditor.py` (5 test) | PCI-DSS v4.0 Req 4, NIST SP 800-52r2, RFC 8446 |
+| **20** | Otonom Olay Köprüsü & Webhook Hub | Olay Yönetimi / Entegrasyon | `backend/app/services/incident_dispatcher.py` | `frontend/app/IncidentHubView.tsx` | `test_incident_dispatcher.py` (5 test) | ISO/IEC 27035, NIST SP 800-61, Slack/Teams/Discord/Jira/SIEM |
+| **21** | SEO & Sosyal Paylaşım Yapısal Veri | SEO / Veri / Sosyal | `backend/app/services/seo_structured_data_auditor.py` | `frontend/app/SEOStructuredDataView.tsx` | `test_seo_structured_data_auditor.py` (5 test) | Google Rich Results, Schema.org, OpenGraph, Twitter Cards |
+| **22** | Etik Siber Güvenlik & Dayanıklılık Motoru | Etik Red-Teaming | `backend/app/services/ethical_security_engine.py` | `frontend/app/EthicalSecurityReportView.tsx` | `test_ethical_security.py` (3 test) | Non-Destructive WAF/Bot-Shield (Fortress Tier), Açık Dizin & Burst Dayanıklılığı |
+| **23** | Kurumsal Yetkili Denetim Modu (`X-Audit-Token`) | Kurumsal Yetkili Tarama | `orchestrator.py`, `crawler.py`, `ethical_security_engine.py` | `frontend/app/ScanDashboard.tsx` (Config Drawer) | `test_authorized_audit.py` (3 test) | Sanctioned WAF Bypass Token & Authenticated Session Cookie Enjeksiyonu |
+| **24** | Otonom Kullanıcı Persona & Tarayıcı QA | UX / Davranış Simülasyonu | `persona_engine.py`, `playwright_qa.py`, `cookie_manager.py`, `scroll_manager.py`, `menu_explorer.py`, `journey_engine.py`, `challenge_detector.py` | `frontend/app/UserPersonaReportView.tsx`, `NetworkWaterfallCard.tsx` | `test_playwright_qa.py` (8), `test_persona_engine.py` (5), `test_cookie_manager.py` (4), `test_scroll_manager.py` (3), `test_menu_explorer.py` (4), `test_journey_engine.py` (4), `test_challenge_detector.py` (5) | Shopper, Rage Tester, A11y, Explorer; KVKK Cookie, HITL Challenge Guard |
+| **25** | Çekirdek Güvenlik, Sektörel Uyumluluk & SSRF | Çekirdek Tarayıcılar | `headers.py`, `ssl_tls.py`, `exposure.py`, `error_handling.py`, `technologies.py`, `compliance.py`, `core/security.py` | `frontend/app/GeneralControlModal.tsx`, `FindingCard.tsx` | `test_scanners_security.py` (18), `test_scanners_compliance.py` (11), `test_ssrf_and_security.py` (4), `test_scanners.py` (8), `test_scanners_ux.py` (5) | COOP/HSTS/CSP, `security.txt`, Magic-Byte Validation, PCI-DSS/KVKK/HIPAA/BDDK |
+| **26** | Kanıt Odaklı Teşhis & Yönetici Raporları | Raporlama & Triyaj UI | `backend/app/api/routes.py`, `notifier.py` | `DiagnosticBundleModal.tsx`, `AuditReportModal.tsx`, `ExecutiveDeckModal.tsx` | `test_api_endpoints.py` (5), `test_notifier.py` (3), `test_cli.py` (1) | Evidence-First Teşhis Modalı, IDE JSON/Jira Export, PDF Denetim Raporu |
+| **27** | Container & Çoklu Ortam Dağıtım Altyapısı | DevOps / Dağıtım | `backend/Dockerfile`, `backend/requirements.txt` | `frontend/app/globals.css` (Pure Scoped CSS, Zero Tailwind) | `npm run build --prefix frontend` | Python 3.12 + Chromium Headless Docker İmajı & Next.js 16 (Turbopack) |
 
 ---
 
-## 🔍 Detaylı Modül Özellikleri ve Yetenek Tanımları
+## 🔍 Temel Mimari Kazanımlar ve Güncel Durum
 
-### 1. Bütünsel Kod Tabanı ve Mimari Zeka
-- **Dosyalar:** `backend/app/services/codebase_intelligence.py` -> `frontend/app/CodebaseIntelligenceView.tsx`
-- **Yetenek:** Projedeki Python AST ve frontend yapısını statik olarak tarar. Katmanları (`API_CONTROLLER`, `SERVICE_LOGIC`, `SECURITY_GUARD`, `DATA_MODEL`, `FRONTEND_UI`) tespit eder. Sembol bağımlılıklarını, etki yarıçapını (Blast Radius) ve uçtan uca akışları (FullStackFlow) görselleştirir.
+### 1. Kalibre Edilmiş 4 Bileşik KPI Skorlama (`backend/app/services/scorer.py`)
+Eski düz çıkarma mantığı yerine, gerçek risk profilini yansıtan **4 bağımsız ağırlıklı KPI motoru** devrededir:
+- **Güvenlik Skoru (`security_score`):** Başlık/TLS hijyeni (`%30`), siber savunma/dayanıklılık (`%40`, WAF & açık dizin & Etik Güvenlik bulguları) ve zafiyet/DAST (`%30`) ağırlıklı; tekrar eden bulgular (`deduplicate_findings`) azaltılmış etkiyle sayılır, kritik sızıntılarda (`.env`/DB dump, XSS/SQLi/SSRF/RCE) sert üst sınır (**Hard Cap**) uygulanır; doğrulanmış `COOP` ve `/.well-known/security.txt` pozitif katkı sağlar.
+- **UX Skoru (`ux_score`):** Core Web Vitals/Hız (`%30`), Erişilebilirlik/Formlar/Lokalizasyon (`%35`) ve Kullanıcı Yolculuğu/Kırık Bağlantı/Hata/Isı Haritası (`%35`) ağırlıklı; Beyaz Ekran Çöküşü (WSOD) durumunda Hard Cap uygulanır.
+- **Uyumluluk & Standartlar (`compliance_score`):** KVKK/GDPR/PCI-DSS/BDDK/HIPAA, çerez bayrakları, üçüncü taraf takipçi rızası, `security.txt`, erişilebilirlik ve OpenAPI şema/SEO uyumluluğu üzerinden hesaplanır.
+- **Dayanıklılık & Sağlamlık (`resilience_score`):** WAF filtreleme, burst/rate-limit direnci, kaos enjeksiyonu sağ kalımı ve eşzamanlı yük altındaki kararlılığı birleştirir.
 
-### 2. Core Web Vitals ve Sayfa Performansı
-- **Dosyalar:** `backend/app/services/performance_tester.py` -> `frontend/app/PerformanceView.tsx`
-- **Yetenek:** LCP, FCP, TTFB, DOM düğüm sayısı ve ağır kaynakları ölçer. Eşzamanlı 10-50 istek ile p50, p90, p95, p99 gecikme SLA testlerini ve throughput değerini çıkarır.
-
-### 3. WAF ve Hata Sızıntısı Direnç Testi
-- **Dosyalar:** `backend/app/services/waf_leakage_prober.py` -> `frontend/app/WAFResilienceView.tsx`
-- **Yetenek:** SQLi, XSS, Path Traversal, Bozuk JSON vb. 8 sentetik prob gönderir. WAF sağlayıcısını (Cloudflare, AWS WAF, Akamai vb.) parmak izinden tanır. 500 çöküşlerini ve stack trace sızıntılarını tespit eder.
-
-### 4. Kaos Mühendisliği ve Ağ Hata Enjeksiyonu
-- **Dosyalar:** `backend/app/services/chaos_engine.py` -> `frontend/app/ChaosEngineeringView.tsx`
-- **Yetenek:** HTTP 500, Gecikme Sıçraması (Spike), Bağlantı Kesintisi (Abort) ve Bozuk JSON enjekte eder. Tarayıcıda Beyaz Ekran Çöküşü (WSOD) veya gracefully fallback olup olmadığını denetler.
-
-### 5. Hız Sınırı ve Kaba Kuvvet Direnci
-- **Dosyalar:** `backend/app/services/rate_limit_auditor.py` -> `frontend/app/RateLimitResilienceView.tsx`
-- **Yetenek:** Kimlik doğrulama rotalarına sentetik istek patlamaları gönderir. HTTP 429, `Retry-After` ve `RateLimit-*` başlıklarını denetler. FastAPI, Nginx ve Express için hazır konfigürasyon üretir.
-
-### 6. Çoklu Cihaz ve Duyarlı Tasarım Denetimi
-- **Dosyalar:** `backend/app/services/responsive_auditor.py` -> `frontend/app/MultiViewportView.tsx`
-- **Yetenek:** Mobil (390x844), Tablet (768x1024), Masaüstü (1920x1080) simülasyonu yapar. Yatay kaydırma taşmalarını (Horizontal Overflow) ve 44x44px'den küçük dokunma alanlarını (WCAG 2.5.5) tespit eder.
-
-### 7. API Sözleşme ve Şema Sapması Denetimi
-- **Dosyalar:** `backend/app/services/api_contract_auditor.py` -> `frontend/app/APIContractDriftView.tsx`
-- **Yetenek:** OpenAPI/Swagger dokümanlarını keşfeder. Gerçek zamanlı ağ trafiğini (`network_traces`) sözleşmeyle karşılaştırarak tip uyumsuzluklarını ve belgelenmemiş gölge API'leri (Shadow API - OWASP API9) yakalar.
-
-### 8. DAST Güvenlik Açığı Otomatik Doğrulaması
-- **Dosyalar:** `backend/app/services/dast_verifier.py` -> `frontend/app/DASTVerificationView.tsx`
-- **Yetenek:** Zararsız kanaryalarla Reflected XSS (CWE-79), Hassas Dosya (.env, .git - CWE-200), Güvensiz CORS (CWE-942), Açık Yönlendirme (CWE-601) ve SSRF (CWE-918) açıklarını doğrular; yanlış pozitifleri ayıklar.
-
-### 9. Canlı Yayın Paneli & CDP Screencast
-- **Dosyalar:** `backend/app/services/live_screencast.py` -> `frontend/app/LiveScreencastPanel.tsx`
-- **Yetenek:** Chrome DevTools Protocol (CDP) üzerinden tarayıcının form doldurma, tıklama ve tarama anlarını WebSocket ile canlı yayınlar.
-
-### 10. Otonom E2E Auto-Heal & Flaky Test İyileştirici
-- **Dosyalar:** `backend/app/services/self_healing_engine.py` -> `frontend/app/AutoHealView.tsx`
-- **Yetenek:** Kırılgan seçicileri (ID/XPath) semantik ve akıllı alternatiflerle onarır.
-
-### 11. PRD Zekası & Otomatik Test Üretimi
-- **Dosyalar:** `backend/app/services/prd_agent.py` -> `frontend/app/PrdIntelligenceCard.tsx`
-- **Yetenek:** Ürün gereksinim dokümanından sentetik kullanıcı senaryoları ve Playwright `.spec.ts` kodu üretir.
-
-### 12. Otonom Tarayıcı ve Site Ağacı Grafı
-- **Dosyalar:** `backend/app/services/crawler.py` -> `frontend/app/CrawlGraphView.tsx`
-- **Yetenek:** Derinlik bazlı sayfa tarama, iç bağlantı keşfi ve site rotaları ağaç görselleştirmesi.
-
-### 13. 4 Katmanlı Kök Neden Analizi (RCA) ve Ekip Ataması
-- **Dosyalar:** `backend/app/services/scorer.py` -> `frontend/app/RcaTriageBar.tsx`
-- **Yetenek:** Tüm bulguları `REAL_BUG`, `ENV_ISSUE`, `TEST_FRAGILITY`, `EXPECTED_BEHAVIOR` sınıflarına ayırır ve ilgili ekibe yönlendirir.
-
-### 14. Kullanıcı Oturum Kaydı & Isı Haritası
-- **Dosyalar:** `backend/app/services/session_heatmap_engine.py` -> `frontend/app/SessionReplayHeatmapView.tsx`
-- **Yetenek:** İmleç koordinatları, tıklamalar, kaydırma derinliği. Kızgın Tıklama (3+ tıklama / 800ms) ve Ölü Tıklama tespiti. Radyal ısı haritası ve kaydırma şelalesi. KVKK/GDPR veri maskeleme.
-
-### 15. Veritabanı ve Yavaş Sorgu Sızıntı Denetimi
-- **Dosyalar:** `backend/app/services/database_leak_prober.py` -> `frontend/app/DatabaseSlowQueryView.tsx`
-- **Yetenek:** Ham SQL hata sızıntıları (PostgreSQL, MySQL, SQLite vb.), bağlantı URI'si ifşası (parola maskeli), >800ms yavaş sorgu tespiti, N+1 sorgu patern tespiti ve zaman bazlı hesaplama probu.
-
-### 16. Çok Dilli (i18n) ve Lokalizasyon Kusurları Denetimi
-- **Dosyalar:** `backend/app/services/localization_auditor.py` -> `frontend/app/LocalizationAuditView.tsx`
-- **Yetenek:** Kullanıcıya yansıyan çevrilmemiş i18n anahtar sızıntıları (`auth.login.title`), eksik veya BCP-47 standart dışı `<html lang="...">` özniteliği (WCAG 3.1.1), sağdan sola dillerde (RTL) `dir="rtl"` ve BiDi metin uyumu, `hreflang` arama motoru bölgesel SEO etiketleri ve para birimi/tarih formatlama kusurları.
-
-### 17. SPA Bellek ve DOM Sızıntı Radarı (Memory & DOM Leak Profiler)
-- **Dosyalar:** `backend/app/services/memory_leak_profiler.py` -> `frontend/app/MemoryLeakView.tsx`
-- **Yetenek:** React / Next.js SPA uygulamalarında unmount sonrası kopuk kalan DOM düğümlerini (Detached DOM Nodes), temizlenmemiş yetim event listener'ları (`window.addEventListener` cleanup eksikliği), periyodik zamanlayıcıları (`setInterval` leaks), kapatılmamış `ResizeObserver` / `MutationObserver` nesnelerini ve JavaScript Heap şişmesini (Bloat) otonom olarak profiller ve hazır React TypeScript kod çözümleri üretir.
-
-### 18. Üçüncü Taraf Script, İzleyici ve CSP Sandbox Denetimi (Third-Party Tracker & CSP Sandbox Auditor)
-- **Dosyalar:** `backend/app/services/third_party_security_auditor.py` -> `frontend/app/ThirdPartySecurityView.tsx`
-- **Yetenek:** Sayfaya enjekte edilen tüm harici script ve izleyicileri (Meta Pixel, Google Tag Manager, Hotjar, TikTok Pixel vb.) envanterler. Dış CDN'lerde Subresource Integrity (SRI `integrity="sha384-..."`) eksikliklerini saptar. Sunucu Content-Security-Policy (CSP Level 3) sandbox başlıklarını directif bazlı ('unsafe-inline', wildcards) puanlar (A+, A, B, C, F). CMP çerez rıza banner'ı olmadan kullanıcı izleyen ihlalleri (KVKK Madde 5-7 ve GDPR Madde 6) raporlar ve üretime hazır sıkı CSP şablonları üretir.
-
-### 19. SSL/TLS Sertifika Zinciri ve Modern Kriptografi Sağlığı (TLS/SSL Handshake & Cipher Suite Auditor)
-- **Dosyalar:** `backend/app/services/tls_crypto_auditor.py` -> `frontend/app/TLSCryptoView.tsx`
-- **Yetenek:** TLS 1.3 ve TLS 1.2 protokol desteğini, Perfect Forward Secrecy (PFS - ECDHE/DHE) anahtar değişimini, kırılmış/eski şifreleri (RC4, 3DES/Sweet32, CBC) denetler. Sertifika otoritesi (CA), RSA/ECC anahtar boyutu ve kalan gün sayısını (<7 gün acil uyarısı) izler. Strict-Transport-Security (HSTS) başlığını max-age, includeSubDomains ve Preload hazır bulunuşluğu açısından inceler; SSL Labs tarzı harf notu (A+, A, B, C, F) ve hazır Nginx/Apache modern SSL şablonları sunar (PCI-DSS v4.0 Req 4, NIST SP 800-52r2, BDDK Tebliği).
-
-### 20. Otonom Olay Köprüsü ve Webhook Entegrasyon Merkezi (Automated Incident & Webhook Integration Hub)
-- **Dosyalar:** `backend/app/services/incident_dispatcher.py` -> `frontend/app/IncidentHubView.tsx`
-- **Yetenek:** Tarama bulgularını (özellikle CRITICAL ve HIGH seviyeli güvenlik/dayanıklılık olayları) analiz eder. Kurumsal iletişim ve biletleme sistemlerine (Slack Block Kit, Microsoft Teams Adaptive Cards, Discord Rich Embeds, Jira Cloud REST API v3 Issue formatı ve SIEM RFC 3339 / CEF standardı) uygun zengin olay yüklerine dönüştürür. Tek tıkla cURL simülasyonu, canlı webhook test gönderimi ve SHA256 bütünlük imzası sunar (ISO/IEC 27035, NIST SP 800-61 Rev 2, SOC 2 Type II Alerting SLA).
-
-### 21. SEO & Sosyal Paylaşım Yapısal Veri Denetleyicisi (Schema.org & OpenGraph Rich Snippets Auditor)
-- **Dosyalar:** `backend/app/services/seo_structured_data_auditor.py` -> `frontend/app/SEOStructuredDataView.tsx`
-- **Yetenek:** Google Rich Results, Schema.org JSON-LD (`Organization`, `WebSite`, `Article`, `Product`), OpenGraph (`og:title`, `og:image`, `og:description`), Twitter Card (`summary_large_image`), Canonical URL ve Meta Robots indeksleme etiketlerini denetler. Google SERP, Facebook/LinkedIn, Twitter/X ve Slack için canlı sosyal kart önizleme simülasyonu sunar; Next.js 16 Metadata API ve JSON-LD hazır kod şablonları üretir (Google Search Central, OGP, Schema.org).
+### 2. Kanıt Odaklı Teşhis ve Canlı Tarama Akışı (`DiagnosticBundleModal.tsx`, `LiveScreencastPanel.tsx`)
+- **Evidence-First Teşhis Modalı:** Jenerik dolgu adımlar yerine gerçek ölçüm kanıtlarını (`evidence`), doğrulanmış HTTP/performans adımlarını, mevcut vs önerilen kod farkını ve JSON/Jira dışa aktarımını sunar.
+- **Canlı Tarama & Scroll-Safe Action HUD:** Sol tarayıcı önizlemesi (`Gerçek Sayfa` proxy veya `Chromium Ekranı` CDP JPEG akışı) + sağ tarafta yukarı kaydırma kilidi olmayan, duraklatılabilir/takip edilebilir (`autoFollow`) 200 adımlık etkileşim akışı; Chromium'un çalışmadığı ortamlarda `chromium_status` (`unavailable`) bildirimi ile kullanıcıyı doğru görünüme yönlendirir.
 
 ---
 
-## 🧪 Aktif Test Kapsamı ve Sağlık Durumu
-- **Backend Test Sayısı:** 175/175 Test (Tamamı Geçiyor, 0 Hata)
-- **Frontend Derleme Durumu:** Next.js 16 App Router (Turbopack) 0 Hata
-- **Git Branch:** `main`, Çalışma alanı tertemiz.
-
-
+## 🧪 Aktif Test ve Derleme Envanteri (Kod Tabanından Doğrulanmış)
+- **Backend Test Dosyaları:** `backend/tests/` altında **39 test dosyası**, toplam **191 toplanan pytest testi** (*Not: dış ağ/DNS erişimi gerektiren canlı tarama testleri internet bağlantısı olan ortamda koşulmalıdır; çevrimdışı çekirdek/güvenlik/skorlama/API birim testleri mock transport ile çalışır*).
+- **Frontend Tasarım & Derleme:** Tailwind CSS tamamen kaldırılmış olup tüm görünümler `frontend/app/globals.css` (saf CSS) kullanır; `npx tsc --noEmit` ve `npm run build --prefix frontend` (Next.js 16.4.2 Turbopack) ile doğrulanır.
+- **Aktif Git Branch:** `main`
