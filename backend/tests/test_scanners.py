@@ -1,6 +1,7 @@
 import asyncio
 import sys
 import os
+import pytest
 
 # Add backend directory to sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -50,6 +51,7 @@ def test_scorer():
     assert score == 70, f"Expected 70, got {score}"
     print("[PASS] Scorer calculations test passed.")
 
+@pytest.mark.live
 async def test_live_scan():
     result = await execute_scan("https://example.com")
     assert result.status == "COMPLETED", f"Expected COMPLETED, got {result.status}"
@@ -57,6 +59,7 @@ async def test_live_scan():
     assert result.ux_score <= 100
     print(f"[PASS] Scan on example.com succeeded. Security: {result.security_score}, UX: {result.ux_score}, Findings: {len(result.findings)}")
 
+@pytest.mark.live
 async def test_ssl_tls_scanner():
     from app.scanners.security.ssl_tls import SSLTLSScanner
     scanner = SSLTLSScanner()

@@ -5,6 +5,7 @@ from app.services.prd_agent import analyze_prd_and_generate_tests, _heuristic_pr
 from app.models.schema import PRDAnalysisResponse
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_heuristic_prd_analysis_auth_flow():
     prd_text = """
@@ -38,6 +39,7 @@ async def test_heuristic_prd_analysis_ecommerce_flow():
     assert len(checkout_sc.edge_cases) >= 1
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_prd_analyze_api_endpoint():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:

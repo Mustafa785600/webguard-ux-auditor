@@ -1,6 +1,7 @@
 import pytest
 from app.core.security import validate_and_sanitize_target_url, SecurityValidationError
 
+@pytest.mark.live
 def test_valid_urls_allowed():
     valid = [
         "https://example.com",

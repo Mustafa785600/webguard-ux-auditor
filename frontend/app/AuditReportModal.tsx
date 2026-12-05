@@ -20,6 +20,18 @@ export default function AuditReportModal({
   lang,
   onOpenDeck,
 }: AuditReportModalProps) {
+  // Compute rules before any conditional return so hook order never changes
+  const evaluatedRules = useMemo(() => {
+    const ids = new Set((result?.findings ?? []).map((f) => f.id));
+    return GENERAL_CONTROL_RULES.map((rule) => {
+      const matched = rule.findingIds.filter((id) => ids.has(id));
+      return {
+        ...rule,
+        passed: matched.length === 0,
+      };
+    });
+  }, [result]);
+
   if (!isOpen || !result) return null;
 
   // Grade calculation
@@ -64,21 +76,6 @@ export default function AuditReportModal({
   // Finding counts
   const criticalCount = result.findings.filter((f) => f.severity === "CRITICAL").length;
   const highCount = result.findings.filter((f) => f.severity === "HIGH").length;
-  const mediumCount = result.findings.filter((f) => f.severity === "MEDIUM").length;
-  const lowCount = result.findings.filter((f) => f.severity === "LOW").length;
-
-  const findingIdsSet = new Set(result.findings.map((f) => f.id));
-
-  // Map 27 rules
-  const evaluatedRules = useMemo(() => {
-    return GENERAL_CONTROL_RULES.map((rule) => {
-      const matched = rule.findingIds.filter((id) => findingIdsSet.has(id));
-      return {
-        ...rule,
-        passed: matched.length === 0,
-      };
-    });
-  }, [findingIdsSet]);
 
   const passedRulesCount = evaluatedRules.filter((r) => r.passed).length;
   const compliancePercentage = Math.round((passedRulesCount / evaluatedRules.length) * 100);
@@ -86,16 +83,21 @@ export default function AuditReportModal({
   const activeSector = result.detected_sector ?? result.selected_sector ?? "GENERAL";
   const sectorInfo = SECTOR_LABELS[lang][activeSector] ?? SECTOR_LABELS[lang].GENERAL;
 
-  const formattedDate = new Date(result.started_at || Date.now()).toLocaleDateString(
-    lang === "tr" ? "tr-TR" : "en-US",
-    {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }
-  );
+  const rawTimestamp = result.started_at || result.completed_at;
+  const formattedDate = rawTimestamp
+    ? new Date(rawTimestamp).toLocaleDateString(
+        lang === "tr" ? "tr-TR" : "en-US",
+        {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        }
+      )
+    : lang === "tr"
+      ? "Güncel Denetim"
+      : "Current Audit";
 
   const reportId = `WG-${(result.scan_id || "AUDIT").slice(0, 8).toUpperCase()}`;
 

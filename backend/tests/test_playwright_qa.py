@@ -10,6 +10,7 @@ async def test_playwright_qa_scanner_initialization():
     assert scanner is not None
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_playwright_qa_scanner_graceful_on_invalid_url():
     scanner = PlaywrightQAScanner()
@@ -18,6 +19,7 @@ async def test_playwright_qa_scanner_graceful_on_invalid_url():
         assert isinstance(findings, list)
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_playwright_qa_scanner_generates_suite_on_valid_domain():
     scanner = PlaywrightQAScanner()
@@ -29,6 +31,7 @@ async def test_playwright_qa_scanner_generates_suite_on_valid_domain():
         assert "import { test, expect }" in suite_finding.code_example
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_playwright_qa_suite_finding_has_rca_category():
     """Phase 2: E2E suite finding must carry EXPECTED_BEHAVIOR RCA classification."""
@@ -40,6 +43,7 @@ async def test_playwright_qa_suite_finding_has_rca_category():
         assert suite_finding.rca_category == RCACategory.EXPECTED_BEHAVIOR
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_playwright_qa_findings_schema_has_phase2_fields():
     """Phase 2: All findings must be valid Finding objects with optional phase-2 fields."""
@@ -55,6 +59,7 @@ async def test_playwright_qa_findings_schema_has_phase2_fields():
                 assert isinstance(finding.interaction_log, list)
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_playwright_qa_screenshot_captured_on_valid_domain():
     """Phase 2: Scanner must capture a before-screenshot for valid domains."""
@@ -69,6 +74,7 @@ async def test_playwright_qa_screenshot_captured_on_valid_domain():
 
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_playwright_qa_network_traces_captured():
     """Phase 3: Scanner must profile network requests into network_traces."""
@@ -82,6 +88,7 @@ async def test_playwright_qa_network_traces_captured():
         assert first_trace.duration_ms >= 0
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_playwright_qa_network_summary_finding_present():
     """Phase 3: Scanner must generate QA_NETWORK_WATERFALL_SUMMARY finding."""

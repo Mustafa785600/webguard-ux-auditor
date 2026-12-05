@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { startScan } from "@/lib/api";
 import type { ScanResult, Severity, Category, RCACategory, SectorType } from "@/types/scan";
 import FindingCard from "./FindingCard";
@@ -38,7 +38,6 @@ import {
   UI_STRINGS,
   CATEGORY_LABELS,
   SEVERITY_LABELS,
-  RCA_LABELS,
   SECTOR_LABELS,
 } from "@/lib/i18n";
 
@@ -119,7 +118,7 @@ export default function ScanDashboard() {
   // Authorized Audit Mode (X-Audit-Token & Custom Headers)
   const [auditToken, setAuditToken] = useState<string>("");
   const [authCookie, setAuthCookie] = useState<string>("");
-  const [customHeadersStr, setCustomHeadersStr] = useState<string>("");
+  const [customHeadersStr] = useState<string>("");
 
   // Autonomous Crawler state
   const [enableCrawler, setEnableCrawler] = useState<boolean>(true);
@@ -135,21 +134,25 @@ export default function ScanDashboard() {
   const [selectedSector, setSelectedSector] = useState<SectorType>("AUTO");
 
   const t = UI_STRINGS[lang];
+  const runScanRef = useRef<(targetUrl: string) => Promise<void>>(async () => {});
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) setRecentScans(JSON.parse(stored));
-    } catch {
-      // Ignore localStorage errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) setRecentScans(JSON.parse(stored));
+      } catch {
+        // Ignore localStorage errors
+      }
 
-    const params = new URLSearchParams(window.location.search);
-    const initialUrl = params.get("url");
-    if (initialUrl) {
-      setUrl(initialUrl);
-      runScan(initialUrl);
-    }
+      const params = new URLSearchParams(window.location.search);
+      const initialUrl = params.get("url");
+      if (initialUrl) {
+        setUrl(initialUrl);
+        void runScanRef.current(initialUrl);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   function saveToHistory(target: string) {
@@ -224,6 +227,10 @@ export default function ScanDashboard() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    runScanRef.current = runScan;
+  });
 
   function handleScan(e: React.FormEvent) {
     e.preventDefault();

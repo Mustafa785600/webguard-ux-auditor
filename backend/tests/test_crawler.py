@@ -25,6 +25,7 @@ def test_is_crawlable_link():
     assert is_crawlable_link("mailto:support@example.com", "example.com") is False
     assert is_crawlable_link("https://google.com/ad", "example.com") is False
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_crawler_fallback_on_unreachable():
     crawler = AutonomousCrawler()

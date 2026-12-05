@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import type { ScanResult, Finding, Severity } from "@/types/scan";
+import type { ScanResult, Severity } from "@/types/scan";
 import { type Language, SECTOR_LABELS } from "@/lib/i18n";
 
 interface ExecutiveDeckModalProps {
@@ -89,14 +89,19 @@ export default function ExecutiveDeckModal({
   const activeSector = result.detected_sector ?? result.selected_sector ?? "GENERAL";
   const sectorInfo = SECTOR_LABELS[lang][activeSector] ?? SECTOR_LABELS[lang].GENERAL;
 
-  const formattedDate = new Date(result.started_at || Date.now()).toLocaleDateString(
-    lang === "tr" ? "tr-TR" : "en-US",
-    {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    }
-  );
+  const rawTimestamp = result.started_at || result.completed_at;
+  const formattedDate = rawTimestamp
+    ? new Date(rawTimestamp).toLocaleDateString(
+        lang === "tr" ? "tr-TR" : "en-US",
+        {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        }
+      )
+    : lang === "tr"
+      ? "Güncel Denetim"
+      : "Current Audit";
 
   const reportId = `WG-${(result.scan_id || "AUDIT").slice(0, 8).toUpperCase()}`;
 
